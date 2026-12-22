@@ -28,7 +28,7 @@ export function JournalFrame({ children, character = "leafland", nav, toolbar }:
   children: React.ReactNode; character?: string; nav?: React.ReactNode; toolbar?: React.ReactNode;
 }) {
   return <div className={"journal-frame theme-"+character}>
-    <div className="spine" aria-hidden="true"><i/><i/><i/><i/><i/><i/><i/><i/></div>
+    <div className="spine" aria-hidden="true"/>
     <div className="ribbon" aria-hidden="true"/>
     <div className="page-content">{toolbar}{children}</div>{nav}
   </div>;
@@ -114,9 +114,8 @@ export function JournalScreen(props: Props) {
   const roots = feed.entries.filter(e=>!e.parentId).sort(order);
   const isSearch = path === "/search";
   const title = path==="/" ? feed.name+"’s Journal" : tabs.find(t=>t.path===path)?.label ?? (isSearch ? "Search" : "Journal");
-  const toolbar = <div className="toolbar flex items-center justify-between">
+  const toolbar = <div className="toolbar">
     {(detailId || isSearch) && <button className="back-button" onClick={back}><Icon name="back" size={17}/> Back</button>}
-    <span className="toolbar-spacer"/>
     {!isSearch && <button className="icon-button" aria-label="Search journal" onClick={()=>go("/search")}><Icon name="search" size={25}/></button>}
   </div>;
   let content: React.ReactNode;
@@ -159,6 +158,6 @@ export function JournalScreen(props: Props) {
   return <JournalFrame character={feed.character} toolbar={toolbar} nav={<Tabs path={path} go={go}/>}>
     {notice && <div className="notice" role="status"><NavLink to={entryPath(notice)} go={go}>New journal entry · {notice.title}</NavLink></div>}
     <main id="journal-main">{content}</main>
-    {!props.readOnly && switchCharacter && <footer className="journal-footer"><button className="text-button" onClick={switchCharacter}>Switch character</button><a href="/dm">DM desk</a><span>Local demo</span></footer>}
+    {!props.readOnly && switchCharacter && <footer className="journal-footer"><button className="text-button" onClick={switchCharacter}>Switch character</button></footer>}
   </JournalFrame>;
 }

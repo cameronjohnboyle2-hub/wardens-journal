@@ -79,7 +79,7 @@ Use a separate Vercel preview with synthetic data. Before the personal release v
 
 ### Milestone 1 · Local prototype
 
-Implemented on the `milestone-1-phone-prototype` review branch. The player routes use a server-only fixture projection, opaque HttpOnly demo cookies, per-character versions and visible-page polling. The DM desk supports audience changes, read-only previews, withdrawal and revision-aware undo. Player sharing widens only the selected fact. The application uses original generated field-journal illustrations, with SVG fallbacks for characters without portraits.
+Implemented on the `milestone-1-phone-prototype` review branch. The player routes use a server-only fixture projection, opaque HttpOnly demo cookies, per-character versions and visible-page polling. The DM desk supports audience changes, read-only previews, withdrawal and revision-aware undo. Player sharing widens only the selected fact. The application uses original generated field-journal illustrations, with a fallback when a portrait cannot load.
 
 Run locally with Node 24.24.0 and npm.
 
@@ -107,4 +107,31 @@ Screenshots use synthetic data.
 
 ### Limitations and next step
 
-The store is process-local and resets on restart. Demo identity selection is intentionally unauthenticated and restricted to development on loopback. The map is a synthetic placeholder with a text marker list. Only Leafland has a painted character portrait. No Supabase, real PINs, hosted services, real campaign content or deployment were configured. Milestone 2 starts with disposable local Supabase migrations and policy tests.
+The store is process-local and resets on restart. Demo identity selection is intentionally unauthenticated and restricted to development on loopback. The map is a synthetic placeholder with a text marker list. Leafland retains the original painting with both dire wolves. The other three portraits are provisional demo art. No Supabase, real PINs, hosted services, real campaign content or deployment were configured. Milestone 2 starts with disposable local Supabase migrations and policy tests.
+
+### Issue 2 · Journal presentation and navigation
+
+The original 390 × 844 detail view computed the toolbar as `display: block` in the screenshot build. The shared toolbar now uses an explicit, wrapping flex layout, 44px controls and space below it. Back restores the prior list position and focus. Search remains available in both player and read-only preview views.
+
+The chooser and player footer no longer link to the DM desk. Switch character and Share with party remain available. Open `/dm` directly in a separate local browser profile. Previewing does not mark entries read or allow sharing. The local demo still permits unauthenticated role selection at `/dm`; it is intended for loopback development only.
+
+The binding uses a repeating, fixed-size decorative SVG over a shaded fold. The three new original watercolor portraits use local WebP files with a typed mapping, reserved dimensions and a missing-image fallback. Balasar is shown as a dragonborn and Galador as an elven wizard. Grug’s appearance is provisional. All three new portraits are provisional demo art pending approved likenesses. No private references or campaign files were included.
+
+Screenshots below use synthetic data at 390 × 844. The DM screenshot shows the separate desktop desk.
+
+| Character | Home | Threads | Detail |
+| --- | --- | --- | --- |
+| Leafland | [Home](screenshots/leafland-home.png) | [Threads](screenshots/leafland-threads.png) | [Detail](screenshots/leafland-detail.png) |
+| Grug | [Home](screenshots/grug-home.png) | [Threads](screenshots/grug-threads.png) | [Detail](screenshots/grug-detail.png) |
+| Galador | [Home](screenshots/galador-home.png) | [Threads](screenshots/galador-threads.png) | [Detail](screenshots/galador-detail.png) |
+| Balasar | [Home](screenshots/balasar-home.png) | [Threads](screenshots/balasar-threads.png) | [Detail](screenshots/balasar-detail.png) |
+
+[Character chooser](screenshots/chooser.png) · [DM preview](screenshots/dm-preview.png)
+
+### Issue 2 verification
+
+Run the checks with Node 24.24.0 and npm. Browser screenshots can be regenerated with `JOURNAL_SCREENSHOTS=docs/screenshots npm run test:e2e` after installing Playwright Chromium. In this environment Chromium 158 was supplied through `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` using an externally installed `@sparticuz/chromium` executable.
+
+The browser suite checks the toolbar at 320, 390 and 430px with normal and 200% text, long headings, keyboard focus, search and Back restoration. It also checks player keyboard navigation and API role denial, read-only DM preview, binding on long pages, all four portraits and missing-art fallback. The original four browser scenarios and 12 reference tests remain in the suite.
+
+The final run passed `npm ci`, all 12 reference tests, lint, typecheck, all 14 browser tests and the production build. With `JOURNAL_DEMO=1` set on the production server, `/dm` and the tested session, journal, unlock, DM desk, preview and change endpoints all returned 404.

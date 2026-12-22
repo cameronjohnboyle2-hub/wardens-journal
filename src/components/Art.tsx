@@ -1,5 +1,6 @@
 "use client";
-import { useId } from "react";
+import { useState } from "react";
+import { portraits } from "@/lib/portraits";
 import Image from "next/image";
 import type { Kind, Character } from "@/lib/journal";
 
@@ -48,44 +49,16 @@ function Wolf({ x, y, scale = 1 }: { x: number; y: number; scale?: number }) {
   </g>;
 }
 export function HeroArt({ character }: { character: Character }) {
-  const id = useId().replace(/:/g, "");
-  if (character === "leafland") return <Image className="hero-art painted-hero" src="/art/leafland-field.webp" width={1100} height={733} alt="Leafland and two dire wolves in a mountain pass" unoptimized priority />;
-  const cloak = { leafland: "#52664a", grug: "#725747", galador: "#536a83", balasar: "#945540" }[character];
-  return <svg className="hero-art" viewBox="0 0 360 210" role="img" aria-label="An illustrated traveler in a mountain landscape">
-    <defs>
-      <linearGradient id={id+"sky"} x2="0" y2="1"><stop stopColor="#d4d7cb"/><stop offset="1" stopColor="#ede0c6"/></linearGradient>
-      <linearGradient id={id+"cloak"} x2="1" y2="1"><stop stopColor={cloak}/><stop offset="1" stopColor="#343a2d"/></linearGradient>
-      <linearGradient id={id+"fade"} x2="0" y2="1"><stop offset=".78" stopColor="white"/><stop offset="1" stopColor="white" stopOpacity="0"/></linearGradient>
-      <mask id={id+"mask"}><rect width="360" height="210" fill={'url(#'+id+'fade)'}/></mask>
-    </defs>
-    <g mask={'url(#'+id+'mask)'}>
-      <path fill={'url(#'+id+'sky)'} d="M0 23Q35 7 70 19T144 15 220 12 290 18 360 12V210H0Z"/>
-      <g transform="translate(0 4) scale(1 .98)"><Mountains/></g>
-      <path d="M0 113q39-23 74-3t63-4 74 7 81-11 68 1v107H0Z" fill="#989783" stroke="#686453"/>
-      {Array.from({length:20},(_,i)=><Pine key={i} x={i*20-8} y={92+((i*17)%19)} scale={.42+(i%4)*.12}/>)}
-      <path d="M0 153q33-12 66-5t79-4 74 10 80-9 61 2v63H0Z" fill="#8e8971"/>
-      <g stroke="#45392d" strokeWidth="1.6" strokeLinejoin="round">
-        <path fill={'url(#'+id+'cloak)'} d="M42 204q8-46 27-64l27-15 34 4 23 13q28 12 38 64Z"/>
-        <path fill={cloak} d="m74 139 25-17 34 4 25 21-29-7-21 18-20-16-35 38Z"/>
-        <path fill="#be9b78" d="m103 115 4 20 15 8 12-16-5-18Z"/>
-        <path fill="#c6a382" d="M92 70q11-19 34-13 20 5 18 25l6 14 8 8-12 4-1 12-15 8-21-10-13-23Z"/>
-        <path fill="#514436" d="M94 103Q78 82 90 62q11-18 34-15 19 2 25 20-17-4-31 6l-8 24-7-7-3 18Z"/>
-        <path fill="#554337" d="M100 84q-8 10-5 24l-7 11 6 10-7 13 6 12 8-13-3-10 7-12-4-16Z"/>
-        <path fill="none" d="m117 85 9-4 7 3m-8 2 5 1m9 23 7 1m-34-12 2 12 10 11M92 71q7-13 24-17m-19 22q10-16 26-20"/>
-        <path fill="none" stroke="#b2a180" d="m68 160-12 42m23-50-10 51m19-47-6 49m28-47-9 46m35-52 12 52m-4-55 24 54m-9-49 22 46"/>
-        <g fill="none" stroke="#302b23" strokeWidth=".75" opacity=".7">
-          <path d="m101 59q15-10 30-3m-33 10q15-14 32-9m-27 12q12-13 27-10m-33 19q6-10 15-15m-16 29 7-12m-9 25 6-11m-6 22 7-12m-7 23 7-10m16-22q-5 8 0 13m20-10 5 2m-18-9 5 2m-47 59q-13 16-20 37m28-37q-11 18-15 40m28-38q-8 16-9 37m31-36 7 36m8-33 11 31m-6-39 19 37"/>
-        </g>
-        <circle cx="120" cy="151" r="7" fill="#ac9360"/><path d="m120 146 2 5-2 5-2-5Z" fill="#5b513a"/>
-        <path fill="#766044" d="m36 208 14-130 5 1-12 130Z"/>
-        <path fill="#766044" d="M50 84q-13-17-4-31 8-11 20-7 12 6 6 18-4 10-14 8 8-5 7-12-3-8-9-5-7 4-5 15l5 13Z"/>
-      </g>
-      <Wolf x={207} y={106} scale={1.1}/><Wolf x={271} y={137} scale={.85}/>
-      <g stroke="#4a4034" opacity=".5" strokeWidth=".8" fill="none">
-        {Array.from({length:22},(_,i)=><path key={i} d={'M'+(i*17)+' '+(195+(i%3)*3)+'l14 -5'}/>)}
-      </g>
-    </g>
-  </svg>;
+  return <Portrait key={character} character={character}/>;
+}
+function Portrait({ character }: { character: Character }) {
+  const [failed, setFailed] = useState(false);
+  const portrait = portraits[character];
+  if (failed) return <div className="hero-art portrait-fallback" role="img" aria-label={portrait.alt}>
+    <Icon name="journal" size={36}/><span>Portrait unavailable</span>
+  </div>;
+  return <Image className="hero-art painted-hero" src={portrait.src} width={portrait.width}
+    height={portrait.height} alt={portrait.alt} unoptimized priority onError={()=>setFailed(true)}/>;
 }
 export function Vignette({ kind, title = "" }: { kind: Kind; title?: string }) {
   const art = kind === "thread" ? (/cup/i.test(title) ? "cup" : /lantern/i.test(title) ? "lantern" : "mountains") :

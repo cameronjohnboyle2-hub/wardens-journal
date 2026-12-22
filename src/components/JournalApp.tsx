@@ -131,7 +131,7 @@ export function JournalApp({ children }: { children: React.ReactNode }) {
       </button>)}</div>
       {error && <p role="alert">{error}</p>}
       {session?.role==="dm" && <p>A local DM session is active.</p>}
-      <a href="/dm">Open local DM desk</a><p className="demo-note">Synthetic content · local development only</p>
+      <p className="demo-note">Synthetic content · local development only</p>
     </main>
   </JournalFrame>;
   return <>{children}
