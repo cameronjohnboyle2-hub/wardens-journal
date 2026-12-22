@@ -1,0 +1,19 @@
+{
+  "characters": ["leafland", "grug", "galador", "balasar"],
+  "items": [
+    {"id":"q","kind":"thread","session":20,"title":"The Lost Expedition","body":"Four dwarves went into the mountains. None have returned.","scope":"party","published":true,"links":["map","wolves"]},
+    {"id":"cup","kind":"thread","session":19,"title":"A Broken Teacup","body":"The handle is still in the pack.","scope":"party","published":true},
+    {"id":"lamp","kind":"thread","session":18,"title":"The Lantern Maker","body":"Boris was called Boston again.","scope":"party","published":true,"links":["boris"]},
+    {"id":"debt","kind":"thread","session":17,"title":"The Bank Receipt","body":"Galador kept the receipt folded inside his spellbook.","scope":"selected","to":["galador"],"published":true},
+    {"id":"wolves","kind":"creature","session":20,"title":"Vak & Thrag","body":"Two dire wolves waited in the pass.","scope":"party","published":true},
+    {"id":"boris","kind":"person","session":18,"title":"Boris","aliases":["Boston"],"body":"The lantern maker laughed at his new nickname.","scope":"party","published":true},
+    {"id":"note","parent":"q","kind":"fact","session":20,"title":"Silver fern","body":"Leafland noticed a silver fern by the spring.","scope":"selected","to":["leafland"],"published":true,"shareable":true},
+    {"id":"pair","parent":"q","kind":"fact","session":20,"title":"Two tracks","body":"Two sets of tracks crossed the snow.","scope":"selected","to":["grug","balasar"],"published":true},
+    {"id":"map","kind":"map","title":"Yarrack’s Map","scope":"dm","published":true},
+    {"id":"pin","parent":"map","kind":"marker","title":"North door","scope":"party","published":true},
+    {"id":"lost","kind":"memory","title":"Unseen memory","scope":"party","published":false},
+    {"id":"story","kind":"chapter","title":"A long road","body":"The road disappeared beneath the snow. By dusk even the fence posts were gone.","scope":"party","published":true},
+    {"id":"day","kind":"session","session":20,"title":"Session 20","body":"The party reached Khundrukar at dusk.","links":["q","wolves","gate"],"scope":"party","published":true},
+    {"id":"gate","kind":"place","title":"Khundrukar","body":"A stone gate high in the pass.","scope":"party","published":true}
+  ]
+}

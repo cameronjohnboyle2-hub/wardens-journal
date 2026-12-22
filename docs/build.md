@@ -1,0 +1,80 @@
+# Development sequence
+
+## Baseline
+
+The handoff runs with Node 22+ and Git. Run `node --test` at repository root. It exercises a reference model only. The database and browser require separate tests. No credentials are needed for milestone 1.
+
+## 1. A working phone prototype
+
+- Scaffold Next.js App Router with TypeScript, ESLint, Tailwind, npm and src in a temporary sibling directory. Merge the scaffold into this root without replacing docs, AGENTS.md, .gitignore or Git metadata. Commit package-lock.json and pin the chosen Node version. Define npm scripts dev, lint, typecheck, test, test:e2e and build.
+- Use src/app/(player) for the five tab routes, src/app/dm for controls, src/app/api for handlers, src/components for journal primitives and src/server for services. Keep domain types in src/lib. No privileged imports in client components.
+- Define a JournalRepository interface for getFeed, search, read, share, preview, reveal, undo and subscribe. Start with a local server adapter backed by tests/scenario.json and a separate fake session per browser. Never ship the entire fixture to a player. Simulate changes with a shared server store and polling. Disable the fake adapter outside local development and isolated tests.
+- Build the chooser, journal frame, thread detail, linked search, map placeholder, chronicle, chapter reader and a small DM audience panel. Use readable text and CSS before adding art. Verify with two isolated browser contexts. Do not wait on a database account or final portraits.
+- Exit when all five tabs have useful screens, Boston finds Boris, a DM can reveal a map to one context and revoke it, and mobile navigation works without horizontal scrolling.
+
+### Implementation order
+
+Each step should leave a runnable checkpoint. Keep a short record of commands, results and open issues below this plan. Review every staged file for private content before pushing. If cloning a populated repo, branch from its actual default branch. Avoid overwriting unrelated files.
+
+#### 1A · Reproducible project
+
+1. Check Git status, Node and npm versions. Run `node --test` before changing the project. Verify the 12 reference examples. Keep these independent of Next.js.
+2. From the repository parent run `npx create-next-app@latest journal-scaffold --ts --tailwind --eslint --app --src-dir --use-npm --no-react-compiler --import-alias "@/*" --disable-git --yes` in an unused sibling path. Review differences, copy the needed scaffold files and retain the existing handoff. Remove starter branding and remote font dependencies. Record the working Node version in .nvmrc and keep one npm lockfile.
+3. Add Playwright as a dev dependency and install Chromium. Use scripts for `next dev --hostname 127.0.0.1`, `eslint .`, `tsc --noEmit`, `node --test`, `playwright test` and `next build` in the order listed above. Use .spec.ts for browser tests outside tests/ so the Node runner stays independent. Verify clean installation with `npm ci`.
+4. Render a shell and a clear unavailable state when there is no enabled adapter. Never select mock identity just because credentials are missing. Require development or isolated test mode, server-only JOURNAL_DEMO=1 and loopback origin. Reject nonlocal hosts and cross-origin mutations. Production builds must succeed with mock routes inaccessible.
+
+#### 1B · Build the server boundary first
+
+- In src/lib define the projected entry (id, parentId, kind, title, body, aliases, session, links, revision, unread, canShare, assetAlt), character header and versioned feed. Use opaque string IDs. Keep raw records and audiences in src/server only. Import the fixture exclusively from a server-only module. Reject unknown kinds and invalid references on load. Map fixture parent to parentId, default revision to 1, missing arrays to empty and absent session to null.
+- In src/server use a single process-local store shared across route handlers in development. Separate session records from the shared content. Use an opaque HttpOnly same-site cookie to look up a player or DM. No identity from query strings. A clearly labelled demo chooser replaces PINs at this stage. On switch invalidate the old session, cancel requests and clear views before choosing again. Restarting the process may reset the demo.
+- Implement getFeed(viewer), search(viewer, query), read(viewer, id, revision), share(viewer, id, revision), preview(dm, character), reveal(dm, id, audience, revision), undo(dm, changeId) and subscribe(viewer, onChange). Resolve viewer on the server for every operation. Use the same projection for player and preview, with preview mutations disabled. Follow docs/architecture.md for paths, error handling and writes. In the demo, undoing a reveal restores the previous audience only if the revision still matches.
+- Filter published roots, then children, then edges, then derive display fields. Search only those entries. For the demo use one-second polling while visible, immediate refetch on focus and cleanup on logout. Prevent overlapping reads and stale responses. Compare projections per character to advance only affected versions. Keep notices separate from content. Never send the raw fixture, change log or audience to a player.
+- Checkpoint with direct HTTP tests for unbound, player, DM and forged preview. Demonstrate a hidden map and an unknown ID have indistinguishable responses. Assert the Grug response contains no silver fern text, even in linked data.
+
+#### 1C · First playable path
+
+1. Build JournalFrame, TabBar, Search, IllustratedRow, ThreadExcerpt and EntryDetail. Use the CSS tokens and three panels in design.md. Provide accessible HTML headings, focus states and decorative art slots that collapse when missing. Keep reference PNGs outside public and out of client imports.
+2. Render Home from the character header and authorized recent roots. Derive demo location from the visible session’s linked place. Group visible observations by parent on Threads. Show brief shared copy, then attributed observations, then visible links on detail. Tapping the wolf row opens the creature. Returning restores scroll and focus. Handle revoked deep links without exposing their old titles.
+3. Search from every tab. Verify “ Boston ” ranks Boris above the Lantern Maker body match. Keep the search query in memory and give clear empty results. Do not put private search text in analytics or server logs.
+4. Finish World with people, creatures, places and the map when available. Journal shows session entries with links. Library opens chapter text and a zoomable synthetic map with a list equivalent for visible markers. Implement the same detail renderer for links reached from different tabs. Avoid dead tabs or inactive action buttons.
+5. Checkpoint at 320, 390 and 430 CSS pixels. Assert no horizontal document overflow, no content obscured by navigation and no prescribed player action. Test large text and long titles. Verify the mockup map is absent before reveal.
+
+#### 1D · Run a session at the table
+
+- On /dm provide visible content selection, exact audience summary, read-only preview, reveal, withdrawal and conflict-aware undo. Keep the demo DM switch outside the player tabs. Show saved and read states separately. Use explicit confirmation for sharing a fact. Keep other facts private.
+- Automate [the walkthrough](../START-HERE.md#try-the-result) with three independent Playwright contexts. Assert both UI and network payloads. Check reconnect, repeat delivery, back navigation after revoke, switching to Galador and sharing only the fern. Include a fresh process or isolated fixture per test to avoid order dependence.
+- Run `npm test`, `npm run lint`, `npm run typecheck`, `npm run test:e2e` and `npm run build`. Have Playwright start the local demo itself. Separately start the production build on loopback and verify the demo login, DM switch and fixture are inaccessible. Document the launch command, local URL and reset behavior. Capture synthetic Home, Threads, detail and DM preview screenshots.
+- Stop here for Cameron’s table review. Report any skipped checks. Do not sign up for hosted services, deploy, or load campaign material during this milestone.
+
+## 2. Real identity and delivery
+
+Use Docker and the Supabase CLI. Run `supabase init` once then `supabase start`. Turn the SQL proposal into a dated migration under supabase/migrations. Configure anonymous sign-in locally. Implement narrow transactional functions and audit checks for every mutation before connecting the UI. Configure private storage and the ticks publication. Use `supabase db reset --local` only against a disposable local project. Use the local database URL printed by the CLI to run `psql "$LOCAL_DATABASE_URL" -v ON_ERROR_STOP=1 -f db/smoke.sql`. Generate TypeScript types after applying migrations.
+
+Set local values in .env.local from the example. Only the Supabase URL and publishable key may be public. Use separate secrets for local, preview and production. Bootstrap the verified DM user via a private administrative step, then create the four characters and set PINs via the DM interface. Never put credentials in seed SQL, Git, screenshots or chat.
+
+Add integration tests for unbound anonymous user, bound player, wrong PIN, throttling, two devices for one character, separate players, reset, expired device, verified DM and forged preview. Query tables directly as restricted roles to ensure denial. Check unauthorized reads of related titles, assets, previews, links, aliases, counts, RPCs, cached pages and ticks. Simulate refresh and network loss mid-reveal, concurrent updates, duplicate request and stale undo. Verify the player route payload and page source contain no hidden data. Run the same fixture expectations against the real adapter.
+
+## 3. DM workflow and content
+
+Complete the editor, import diff, change log and conflict-aware undo. Upload reviewed assets to private Storage. Stage one real session using the DM’s approved player history and compare four perspectives before importing additional sessions. Keep the novel separate. Bring in approved likenesses from Warden Figurines when ready. Confirm Vak and Thrag are wolves. Add a manifest, icons, install instructions and a shell-only offline page.
+
+## 4. Release gate
+
+In CI run npm ci, npm run lint, npm run typecheck, npm test, npm run build and Playwright against isolated services. Check 320, 390 and 430 px widths plus desktop DM. Test keyboard, zoom, reduced motion, screen-reader labels, installed iOS and Android, offline recovery and safe areas. Demonstrate all five product acceptance scenarios. Record timing from DM commit to visible update across ten trials.
+
+Use a separate Vercel preview with synthetic data. Before the personal release verify that public history contains only approved materials, production environment isolation, DM recovery, backups, a tested restore, no test bypass and no content in logs. Apply migrations before switching the compatible application version. If release fails, roll back the app and use a reviewed forward database fix. Do not reset remote databases. No public indexing or analytics. Share the finished URL only with the DM for table testing.
+
+## Delivery checkpoints after the prototype
+
+| Order | Work to deliver | Evidence needed before moving on |
+| --- | --- | --- |
+| 2A | Local migrations, fixture translator and projection tests | Fresh disposable database applies migrations. Smoke script rolls back cleanly. Each character matches the reference feed. |
+| 2B | Real DM sign-in, device binding, PIN rotation and sign-out | Unbound users see nothing. A substitute sees the same character. A revoked device loses access. |
+| 2C | Transactional reveal, sharing, undo, file streams and realtime | Repeat the demo with real local services. Verify withdrawn markers and bytes are denied on subsequent requests. |
+| 3A | DM composer and audience preview | A shared root with two different observations previews correctly for all four characters. No hidden change reorders another journal. |
+| 3B | Staged import and reviewed illustrations | Duplicate batch is a no-op. Conflicts preserve edits. DM approves all four views of one real session before expanding. |
+| 4 | Installable phone experience, recovery and private release | Record mobile checks, recovery rehearsal, delivery timings and DM approval. Keep the demo disabled. |
+
+## Work record
+
+Planning baseline only. Implementation starts at 1A. After each checkpoint record the commit, checks run, outstanding risks and first unfinished step for the next session.
