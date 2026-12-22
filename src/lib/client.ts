@@ -1,0 +1,12 @@
+import type { Character } from "./journal";
+export type DemoSession = { role: "player"; character: Character } | { role: "dm" };
+export async function api<T>(path: string, data?: unknown, signal?: AbortSignal): Promise<T> {
+  const res = await fetch("/api/" + path, {
+    method: data === undefined ? "GET" : "POST",
+    headers: data === undefined ? undefined : { "Content-Type": "application/json" },
+    body: data === undefined ? undefined : JSON.stringify(data), cache: "no-store", signal,
+  });
+  const result = await res.json();
+  if (!res.ok) throw new Error(result.error ?? "Request failed.");
+  return result as T;
+}

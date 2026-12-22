@@ -4,7 +4,7 @@
 
 A private phone companion for one Aurelia table. A player should be able to find a forgotten name, open the map just handed to them, or remember what they promised someone before the conversation moves on.
 
-**Status** · Planning baseline. No application, provisioned services or live campaign data. The first implementation task is [Milestone 1](docs/build.md#1-a-working-phone-prototype).
+**Status** · [Milestone 1](docs/build.md#1-a-working-phone-prototype) is implemented as a local synthetic prototype. No hosted services or live campaign data are configured.
 
 | Read in order | Use it for |
 | --- | --- |
@@ -20,3 +20,17 @@ A private phone companion for one Aurelia table. A player should be able to find
 ![Home, Threads and detail.](docs/visuals/threads.png)
 
 The panels show Home, Threads and thread detail. This repository is public. Use synthetic examples here and keep real player data, unpublished artwork, transcripts and secrets outside Git.
+
+
+## Run the local prototype
+
+Use Node 24.24.0 (see `.nvmrc`), then run
+
+```sh
+npm ci
+JOURNAL_DEMO=1 npm run dev
+```
+
+Open [http://127.0.0.1:3000](http://127.0.0.1:3000). Use separate browser profiles for Leafland, Grug and the [DM desk](http://127.0.0.1:3000/dm). Follow [the walkthrough](START-HERE.md#try-the-result). Restart the server to reset all demo changes and sessions. The demo is disabled in production.
+
+See [the work record](docs/build.md#work-record) for verification, limitations and screenshots.

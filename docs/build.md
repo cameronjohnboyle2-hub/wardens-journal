@@ -77,4 +77,34 @@ Use a separate Vercel preview with synthetic data. Before the personal release v
 
 ## Work record
 
-Planning baseline only. Implementation starts at 1A. After each checkpoint record the commit, checks run, outstanding risks and first unfinished step for the next session.
+### Milestone 1 · Local prototype
+
+Implemented on the `milestone-1-phone-prototype` review branch. The player routes use a server-only fixture projection, opaque HttpOnly demo cookies, per-character versions and visible-page polling. The DM desk supports audience changes, read-only previews, withdrawal and revision-aware undo. Player sharing widens only the selected fact. The application uses original generated field-journal illustrations, with SVG fallbacks for characters without portraits.
+
+Run locally with Node 24.24.0 and npm.
+
+```sh
+npm ci
+JOURNAL_DEMO=1 npm run dev
+```
+
+Open http://127.0.0.1:3000. Use separate browser profiles for Leafland, Grug and /dm. In both player views open The Lost Expedition and search for Boston. In /dm select Yarrack’s Map, keep Leafland selected, review and confirm. Only Leafland gains the map link. Open it, then undo the change in the DM log. Verify the link and search result disappear. A restart resets the process-local store and sessions.
+
+### Verification
+
+- `npm ci` completed with the committed lockfile.
+- `npm test` passed all 12 reference tests.
+- `npm run lint` and `npm run typecheck` passed.
+- `npm run test:e2e` passed four tests using Chromium 158 via `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`. The standard Playwright browser download returned HTTP 403 in this environment. A locally supplied Chromium executable was used for the successful run.
+- Browser tests cover three isolated contexts, targeted reveal and undo, search, sharing, reconnect, character switching, direct HTTP authorization, and widths of 320, 390 and 430 pixels.
+- `npm run build` passed. A production server with `JOURNAL_DEMO=1` still returned 404 for session, unlock, journal, DM desk and preview APIs. A client-bundle scan found none of the checked private fixture text.
+
+Screenshots use synthetic data.
+
+| Home | Threads | Detail | DM preview |
+| --- | --- | --- | --- |
+| [Home](screenshots/home.png) | [Threads](screenshots/threads.png) | [Detail](screenshots/detail.png) | [DM preview](screenshots/dm-preview.png) |
+
+### Limitations and next step
+
+The store is process-local and resets on restart. Demo identity selection is intentionally unauthenticated and restricted to development on loopback. The map is a synthetic placeholder with a text marker list. Only Leafland has a painted character portrait. No Supabase, real PINs, hosted services, real campaign content or deployment were configured. Milestone 2 starts with disposable local Supabase migrations and policy tests.
