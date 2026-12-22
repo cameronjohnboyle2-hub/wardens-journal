@@ -1,0 +1,24 @@
+node_modules/
+.next/
+out/
+dist/
+coverage/
+.env*
+!.env.example
+.vercel/
+supabase/.temp/
+supabase/.branches/
+private/
+*.log
+*.tsbuildinfo
+.DS_Store
+test-results/
+playwright-report/
+
+# Local campaign material and service credentials
+campaign/
+transcripts/
+backups/
+*.pem
+*.key
+*.dump
