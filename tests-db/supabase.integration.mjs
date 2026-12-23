@@ -170,10 +170,6 @@ try {
   console.log('Local Supabase identity, MFA, file and reveal integration passed.');
 } finally {
   await Promise.allSettled(subscriptions.map(close=>close()));
-  if(pinsOwned) {
-    const devices=await db.query('select user_id from journal.devices where character_id=any($1::uuid[])',[[char.leafland,char.grug]]);
-    for(const row of devices.rows) if(!users.includes(row.user_id)) users.push(row.user_id);
-  }
   if(pinsOwned) await db.query("delete from journal.pins where encoded_hash=$1 and character_id=any($2::uuid[])",[pinMarker,[char.leafland,char.grug]]);
   await db.query('delete from journal.reads where item_id=any($1::uuid[])',[[root,child]]);
   await db.query('delete from journal.changes where actor=any($1::uuid[])',[users]);
