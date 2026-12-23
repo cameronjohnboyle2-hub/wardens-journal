@@ -1,25 +1,21 @@
-# Visual implementation
+# Illustrated journal and DM desk
 
-![Home, Threads and detail](visuals/threads.png)
+[Home](screenshots/home.png) · [Threads](screenshots/threads.png) · [Detail](screenshots/detail.png) · [DM desk](screenshots/dm-preview.png)
 
-Read all three panels left to right. They show one app at three points in a visit. Use the physical field journal treatment throughout. The text specification and filtered fixture govern content. The detail shown is **after** the DM shares the map with Leafland. Keep the image outside public assets. Use original replaceable illustrations and live HTML text.
+These browser captures supersede the early parchment concept in visuals/threads.png. Use live HTML for every control and label. The visual references use synthetic content.
 
-## Building the page
+## Player layout
 
-At 390 CSS pixels wide, reserve about 30 px for a stitched spine, start content near x=50 and leave 20 px on the right. Anchor a narrow fabric ribbon at the top. Center the character’s journal title with a search icon at the far right. Let a watercolor portrait fade into the paper. The landscape and companions should sit behind the portrait, with no text printed over faces. Let art take about a quarter of a tall screen and shrink on short screens. Keep location, session and the first recent entry visible at ordinary phone sizes. On Home pair the druid with two dire wolves, Vak and Thrag. Render recent entries as ruled links. On Threads use an ink vignette beside each title and a short excerpt. Collapse illustrations before clipping text. On detail switch the title bar to Back and Search, follow the heading with an optional landscape, session label, summary, personal observations and related links. Omit absent sections completely. The journal works without artwork.
+- Use plain warm ivory (#faf3e7), ink (#201b17) and vermilion (#9f3019). Set headings and narrative in Georgia with a serif fallback. Use tracked system sans for short section and session labels. Keep the left edge aligned and artwork large. Omit textured binding and ornamental dividers.
+- Home shows the character, an illustrated scene, session and place, then three recent links. Keep Leafland’s bridge and wolves as demo artwork. The other three characters keep their provisional watercolors. Provide an accessible fallback if any painting fails.
+- Put thread excerpts on the left and illustrations on the right. Keep compact lists image-first. Show observations beneath the shared account. Sort threads by the latest session the viewer knows about. Never give players objectives or a score.
+- Keep Home, Threads, World, Journal and Library in that order. Use a line and color for the selected tab. Keep Back and Search separate from the title. Preserve keyboard focus, list scroll, and the five tabs during navigation.
 
-Keep Home, Threads, World, Journal and Library fixed along the bottom with thin ink icons, live labels and a dark underline plus aria-current on the selected tab. Allow wrapping at large font sizes. Reserve bottom padding for the full bar and device safe area. Restore the previous scroll position and focus on back. Use a small ink notice for new material without shifting the reading position.
+## DM layout
 
-| Proposed CSS token | Value | Use |
-| --- | --- | --- |
-| paper | #F6E8CC | Base, subtle grain at edges only |
-| ink | #2C2019 | Main text and icons |
-| secondary | #624B35 | Session labels and captions |
-| rule | #AF936B | Nonessential borders |
-| ribbon | #374B30 / #793C2D / #524234 / #314866 | Leafland / Balasar / Grug / Galador |
-| type | Georgia, serif | 17/25 body, 25/30 headings, 13/18 controls |
+The dark desk uses system sans for controls, serif headings and apricot actions. Show current audience and read status separately from recipient choices. Review the specific audience before writing. On wide screens place the read-only journal beside the editor. Stack them on narrow screens. Preview must reuse the player renderer without read or share mutations.
 
-Use CSS variables and Tailwind utilities. Keep controls as text and inline SVG. No fake handwriting for paragraphs. Support 320–430 px widths, 200% text zoom, large targets (44 px minimum), visible keyboard focus, reduced motion and screen-reader announcements. On wide screens center the page at about 600 px. Give the DM a two-pane editor with a phone-width preview.
+Keep controls as text and inline SVG. No fake handwriting for paragraphs. Support 320–430 px widths, 200% text zoom, large targets (44 px minimum), visible keyboard focus, reduced motion and screen-reader announcements. On wide screens center the page at about 600 px. Give the DM a two-pane editor with a phone-width preview.
 
 ## Assets and states
 

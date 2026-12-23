@@ -135,3 +135,12 @@ Run the checks with Node 24.24.0 and npm. Browser screenshots can be regenerated
 The browser suite checks the toolbar at 320, 390 and 430px with normal and 200% text, long headings, keyboard focus, search and Back restoration. It also checks player keyboard navigation and API role denial, read-only DM preview, binding on long pages, all four portraits and missing-art fallback. The original four browser scenarios and 12 reference tests remain in the suite.
 
 The final run passed `npm ci`, all 12 reference tests, lint, typecheck, all 14 browser tests and the production build. With `JOURNAL_DEMO=1` set on the production server, `/dm` and the tested session, journal, unlock, DM desk, preview and change endpoints all returned 404.
+
+
+### Illustrated journal revision
+
+The updated [visual guide](design.md) supersedes the earlier stitched binding. Keep the original five tabs, character permissions and Threads model. No additional game mechanics. Use the current browser captures in screenshots/ for further changes.
+
+The visible DM desk polls the local server every two seconds. It preserves the reviewed revision during confirmation. “Delivered” in this prototype means accessible in that character’s feed. “Read by” means a device opened the current revision. Neither guarantees a person actually read it. Test by opening Yarrack’s Map as Leafland after a targeted reveal and watching the DM desk update before Undo. Thread recency includes only visible observations.
+
+Next checkpoint is 2A. Prioritize durable identity and storage over further visual polish. The process-local demo still resets on restart. Do not deploy its session picker.

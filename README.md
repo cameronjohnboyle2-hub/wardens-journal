@@ -17,7 +17,11 @@ A private phone companion for one Aurelia table. A player should be able to find
 | [Test fixture](tests/scenario.json) | Synthetic example for offline development |
 | [Access tests](tests/visibility.test.mjs) | Run with `node --test` without installing packages |
 
-![Home, Threads and detail.](docs/visuals/threads.png)
+| Home | Threads | Detail |
+| --- | --- | --- |
+| ![Home](docs/screenshots/home.png) | ![Threads](docs/screenshots/threads.png) | ![Detail](docs/screenshots/detail.png) |
+
+[DM desk with read-only preview](docs/screenshots/dm-preview.png)
 
 The panels show Home, Threads and thread detail. This repository is public. Use synthetic examples here and keep real player data, unpublished artwork, transcripts and secrets outside Git.
 

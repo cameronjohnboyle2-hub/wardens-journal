@@ -198,22 +198,17 @@ for (const name of people) {
     } finally { await context.close(); }
   });
 }
-test("binding stays decorative on short and long pages and in preview", async ({browser})=>{
+test("illustrated pages stay readable on phones and in preview", async ({browser})=>{
   const context=await browser.newContext({viewport:{width:390,height:844}});
   const page=await context.newPage();
   try {
     await choose(page,"Leafland");
     for (const width of [320,390,430]) {
       await page.setViewportSize({width,height:844});
-      const spine=page.locator(".spine");
-      await expect(spine).toHaveAttribute("aria-hidden","true");
-      const style=await spine.evaluate(el=>{
-        const s=getComputedStyle(el);
-        return {width:el.getBoundingClientRect().width, pointer:s.pointerEvents, repeat:s.backgroundRepeat};
-      });
-      expect(style.width).toBe(width===320 ? 21 : 27);
-      expect(style.pointer).toBe("none");
-      expect(style.repeat).toContain("repeat-y");
+      await expect(page.locator(".spine, .ribbon")).toHaveCount(0);
+      const bounds=await page.locator(".painted-hero").boundingBox();
+      expect(bounds?.width).toBeGreaterThanOrEqual(width-1);
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
       await page.getByRole("link",{name:"Library",exact:true}).click();
       await page.getByRole("link",{name:/A long road/i}).click();
       const chapter=page.locator(".chapter-body");
@@ -231,8 +226,7 @@ test("binding stays decorative on short and long pages and in preview", async ({
     await page.getByRole("button",{name:"Open local DM session"}).click();
     const preview=page.locator(".preview-window");
     await expect(preview.getByRole("heading",{name:"Leafland’s Journal"})).toBeVisible();
-    await expect(preview.locator(".spine")).toHaveAttribute("aria-hidden","true");
-    expect(await preview.locator(".spine").evaluate(el=>getComputedStyle(el).pointerEvents)).toBe("none");
+    await expect(preview.locator(".painted-hero")).toBeVisible();
     expect(await preview.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBeTruthy();
   } finally { await context.close(); }
 });

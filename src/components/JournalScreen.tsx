@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { HeroArt, Icon, Vignette, Sprig, LandscapeArt } from "./Art";
+import { HeroArt, Icon, Vignette, LandscapeArt } from "./Art";
 import type { Entry, Feed, Kind } from "@/lib/journal";
 import { searchEntries } from "@/lib/journal";
 
@@ -28,8 +28,6 @@ export function JournalFrame({ children, character = "leafland", nav, toolbar }:
   children: React.ReactNode; character?: string; nav?: React.ReactNode; toolbar?: React.ReactNode;
 }) {
   return <div className={"journal-frame theme-"+character}>
-    <div className="spine" aria-hidden="true"/>
-    <div className="ribbon" aria-hidden="true"/>
     <div className="page-content">{toolbar}{children}</div>{nav}
   </div>;
 }
@@ -111,10 +109,19 @@ export function JournalScreen(props: Props) {
   const [journalFilter, setJournalFilter] = useState("all");
   const detailId = path.startsWith("/threads/") || path.startsWith("/entry/") ? decodeURIComponent(path.split("/").at(-1) ?? "") : null;
   const detail = detailId ? feed.entries.find(e=>e.id===detailId) : undefined;
-  const roots = feed.entries.filter(e=>!e.parentId).sort(order);
+  // A private observation moves a story up only for characters who saw it.
+  const latest = new Map<string, number>();
+  for (const e of feed.entries) {
+    const key = e.parentId ?? e.id;
+    latest.set(key, Math.max(latest.get(key) ?? 0, e.session ?? 0));
+  }
+  const roots = feed.entries.filter(e=>!e.parentId).sort((a,b)=>
+    (latest.get(b.id) ?? 0) - (latest.get(a.id) ?? 0) ||
+    a.title.localeCompare(b.title) || a.id.localeCompare(b.id));
   const isSearch = path === "/search";
   const title = path==="/" ? feed.name+"’s Journal" : tabs.find(t=>t.path===path)?.label ?? (isSearch ? "Search" : "Journal");
-  const toolbar = <div className="toolbar">
+  const toolbar = <div className={path === "/" ? "toolbar cover-title" : "toolbar"}>
+    {path === "/" && <h1>{title}</h1>}
     {(detailId || isSearch) && <button className="back-button" onClick={back}><Icon name="back" size={17}/> Back</button>}
     {!isSearch && <button className="icon-button" aria-label="Search journal" onClick={()=>go("/search")}><Icon name="search" size={25}/></button>}
   </div>;
@@ -133,13 +140,15 @@ export function JournalScreen(props: Props) {
       const found = roots.find(e=>e.kind===kind); if(found) picks.push(found);
     }
     for (const e of roots) if(picks.length<3 && !picks.includes(e)) picks.push(e);
-    content = <><div className="home-heading"><Sprig className="heading-sprig"/><span className="eyebrow">Aurelia field journal</span><h1>{title}</h1></div>
-      <HeroArt character={feed.character}/>
-      {(place || session) && <div className="location"><Sprig className="location-sprig left"/><Sprig className="location-sprig right"/>{place && <strong>{place.title}</strong>}{session && <em>Session {session.session ?? session.title}</em>}</div>}
+    content = <><HeroArt character={feed.character}/>
+      {(place || session) && <div className="location">
+        {session && <em>Session {session.session ?? session.title}</em>}
+        {place && <strong>{place.title}</strong>}
+      </div>}
       <section><h2>Recent entries</h2><Rows entries={picks} go={go} compact/></section>
     </>;
   } else if (path==="/threads") {
-    content = <><h1>{title}</h1><p className="intro">Stories and moments remembered.</p><Rows entries={roots.filter(e=>e.kind==="thread")} go={go}/><div className="ornament" aria-hidden="true"><Icon name="leaf" size={32}/></div></>;
+    content = <><h1 className="index-title">{title}</h1><Rows entries={roots.filter(e=>e.kind==="thread")} go={go}/></>;
   } else if (path==="/world") {
     content = <><h1>{title}</h1>{(["person","creature","place","faction","map"] as Kind[]).map(k=>{
       const entries=roots.filter(e=>e.kind===k); return entries.length>0 && <section key={k}><h2>{labels[k]}</h2><Rows entries={entries} go={go} compact/></section>;

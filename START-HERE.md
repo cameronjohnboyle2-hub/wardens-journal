@@ -2,9 +2,9 @@
 
 Unzip the package and open the folder containing this file as the workspace. If using GitHub, open the repository checkout instead. The package already contains the brief, visual reference, example data, SQL proposal and tests. No Drive access, real credentials or live database are needed for the first run.
 
-## Paste this as the first message
+## Current status
 
-> Read AGENTS.md, README.md and the linked documents. Inspect docs/visuals/threads.png. Implement Milestone 1 in docs/build.md through the two-player and DM demo. Work locally with synthetic data only. Use the five tabs Home, Threads, World, Journal and Library. Keep the illustrated field journal readable on a phone. A thread recalls what the character knows and never recommends a move. Make routine implementation choices yourself. Run the checks, show me the local URL, screenshots and demo steps, and record any failures or unfinished work in docs/build.md. Stop before real authentication, cloud setup, publication or real content.
+Milestone 1 is ready for local testing. Use the [launch instructions](README.md#run-the-local-prototype) and current [screen references](docs/design.md). The next development checkpoint is 2A in docs/build.md. Preserve the five tabs and the working local demo while developing against disposable local services.
 
 ## Try the result
 

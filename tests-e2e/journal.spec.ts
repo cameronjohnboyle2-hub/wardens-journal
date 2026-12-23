@@ -58,6 +58,7 @@ test("two players and the DM can reveal, inspect and withdraw", async ({ browser
     expect(JSON.stringify(gAfter)).not.toMatch(/Yarrack|North door|silver fern/i);
     await lp.getByRole("link",{name:"Yarrack’s Map",exact:true}).click();
     await expect(lp.getByRole("heading",{name:"Yarrack’s Map"})).toBeVisible();
+    await expect(dp.locator(".delivery dd").last()).toHaveText("Leafland", {timeout:10000});
     await lp.getByRole("button",{name:"Zoom in"}).click();
     await expect(lp.getByRole("listitem").filter({hasText:"North door"})).toBeVisible();
     await dp.getByRole("button",{name:"Undo change"}).first().click();

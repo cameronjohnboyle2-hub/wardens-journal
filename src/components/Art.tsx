@@ -78,12 +78,6 @@ export function Vignette({ kind, title = "" }: { kind: Kind; title?: string }) {
   </svg>;
 }
 
-export function Sprig({ className = "" }: { className?: string }) {
-  return <svg className={className} viewBox="0 0 90 50" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round">
-    <path d="M3 45Q40 37 83 5M15 41q-4-9-10-13 12 1 17 11m2-4q-4-11-10-17 13 4 17 14m3-5q-3-12-8-19 12 5 15 15m4-5q0-10-2-16 9 6 8 12m5-4q2-7 8-10l-2 7M23 39q9 3 18-3-9-3-15 0m13-8q11 3 19-4-9-1-15 1m11-8q11 2 20-5-9-1-15 2"/>
-    <path d="m9 32 11 8m-1-16 10 9m1-18 9 12m8-16 4 8m-20 18 8-1m8-10 8-1m8-10 7-2" opacity=".65"/>
-  </svg>;
-}
 export function LandscapeArt() {
   return <Image className="landscape-art" src="/art/stone-gate.webp" width={1000} height={520} alt="An illustrated stone gate in a snowy mountain pass" unoptimized />;
 }
