@@ -165,3 +165,10 @@ The optional `tests-db/supabase.integration.mjs` requires a fresh disposable loc
 - Fourteen Playwright scenarios passed using the loopback demo and locally supplied Chromium. These do not verify Supabase Auth or Storage.
 - An on-disk embedded PostgreSQL close and reopen check verified persisted reveal and undo, with character-specific tick changes.
 - Docker and the Supabase CLI were unavailable in this environment. The actual Supabase migration, Auth and MFA, HTTP PIN rotation, Storage byte streaming and range behavior, and Realtime delivery still need verification against a disposable local stack. The optional integration script has been extended and syntax checked but has not been run here. Recheck reconnect, concurrent writes and revoked devices against those services before marking 2A–2C complete.
+
+#### Follow-up local verification
+
+- With Node 24.24.0, `npm ci`, `npm test` (13 tests), lint, typecheck and the production build passed. The embedded PostgreSQL test also checks stale undo rejection and tick visibility for bound and unbound users.
+- All 14 Playwright demo scenarios passed using a locally installed Chromium from `@sparticuz/chromium`. These cover the demo adapter only.
+- Supabase CLI 3.8.0 ran through `npx --yes supabase`. `supabase start` failed because Docker and Podman are unavailable in this execution environment. No local database reset or live integration run was performed.
+- Live Auth/MFA, HTTP PIN rotation, Storage streaming and ranges, and Realtime delivery remain pending on a machine with Docker Desktop. Run the disposable local setup and integration checks above before marking Milestone 2 complete.

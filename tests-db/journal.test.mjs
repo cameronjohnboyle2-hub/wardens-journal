@@ -88,6 +88,16 @@ test('migration, projections, permissions and transactional changes', async () =
     await assert.rejects(()=>scalar("select public.journal_submit($1,'undo',null,null,null,array[]::text[],$2)",[uid(),reveal]),/Conflict/);
     await identity(db,'authenticated',leaf);
     await assert.rejects(()=>scalar('select public.journal_file($1)',[item('map')]),/Unavailable/);
+    // A later audience edit must prevent undo of an older revision.
+    await identity(db,'authenticated',dm,'aal2');
+    const newer=await scalar("select public.journal_submit($1,'reveal',$2,3,'selected',array['leafland'])",[uid(),item('map')]);
+    await scalar("select public.journal_submit($1,'reveal',$2,4,'dm',array[]::text[])",[uid(),item('map')]);
+    await assert.rejects(()=>scalar("select public.journal_submit($1,'undo',null,null,null,array[]::text[],$2)",[uid(),newer]),/Conflict/);
+    await identity(db,'authenticated',grug);
+    const ticks=await query('select character_id from public.journal_ticks');
+    assert.deepEqual(ticks.map(t=>t.character_id),[character('grug')]);
+    await identity(db,'authenticated',anon);
+    assert.deepEqual(await query('select character_id from public.journal_ticks'),[]);
     await identity(db,'service_role',null);
     assert.equal(await scalar("select public.journal_pin_attempt('leafland','network')"),'synthetic hash');
     for(let n=0;n<4;n++) assert.equal(await scalar("select public.journal_pin_attempt('leafland','network')"),'synthetic hash');
