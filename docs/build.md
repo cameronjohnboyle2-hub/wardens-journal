@@ -156,7 +156,7 @@ Use Docker and the Supabase CLI with the checked-in configuration. Start a fresh
 
 Copy .env.example to .env.local and fill in the local URL and keys from the CLI. Generate independent high-entropy values for the three server secrets. Create and verify a local Supabase Auth user privately, then insert that user's ID into journal.dms as the database owner. Sign in at /dm and complete authenticator enrollment and verification. Rotate each character's PIN in the desk before opening a player journal. Never commit keys, passwords, PINs or authenticator secrets. Run `JOURNAL_BACKEND=supabase npm run dev` with the configured origin.
 
-The optional `tests-db/supabase.integration.mjs` requires a fresh disposable local stack and explicit `JOURNAL_LOCAL_INTEGRATION=1` plus the local environment variables. It creates synthetic test users and requires a database without PINs. Its cleanup is limited to its own records. Never run against a hosted stack.
+The optional `tests-db/supabase.integration.mjs` requires a fresh disposable local stack, an app running with the Supabase backend on loopback port 3000 or 3100, and `JOURNAL_LOCAL_INTEGRATION=1` with the local environment variables exported. Run `node --test tests-db/supabase.integration.mjs` from a separate shell. It creates synthetic users, exercises HTTP PIN and file access including ranges and withdrawal, and checks Realtime and reconnect. It requires a database without PINs or devices for the tested characters. The test removes its synthetic records and users, but tick counters and throttle state may remain. Never run against a hosted stack.
 
 #### Verification and remaining work
 
@@ -164,4 +164,4 @@ The optional `tests-db/supabase.integration.mjs` requires a fresh disposable loc
 - Lint, TypeScript checking and the production build passed.
 - Fourteen Playwright scenarios passed using the loopback demo and locally supplied Chromium. These do not verify Supabase Auth or Storage.
 - An on-disk embedded PostgreSQL close and reopen check verified persisted reveal and undo, with character-specific tick changes.
-- Docker and the Supabase CLI were unavailable in this environment. The actual Supabase migration, Auth and MFA, HTTP PIN rotation, Storage byte streaming and range behavior, and Realtime delivery still need verification against a disposable local stack. The optional integration script has not been run here. Recheck reconnect, concurrent writes and revoked devices against those services before marking 2A–2C complete.
+- Docker and the Supabase CLI were unavailable in this environment. The actual Supabase migration, Auth and MFA, HTTP PIN rotation, Storage byte streaming and range behavior, and Realtime delivery still need verification against a disposable local stack. The optional integration script has been extended and syntax checked but has not been run here. Recheck reconnect, concurrent writes and revoked devices against those services before marking 2A–2C complete.

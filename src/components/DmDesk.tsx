@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, type DemoSession } from "@/lib/client";
+import { api, ApiError, type DemoSession } from "@/lib/client";
 import { characters, names, type Audience, type Character, type Desk, type Feed } from "@/lib/journal";
 import { Authenticator, DmSignIn } from "./IdentityForms";
 import { JournalFrame, JournalScreen } from "./JournalScreen";
@@ -64,8 +64,13 @@ export function DmDesk() {
         if (!confirm) setDesk(snapshot);
         setFeed(view);
         setStale(false);
-      } catch {
-        if (!signal.aborted) setStale(true);
+      } catch (error) {
+        if (signal.aborted) return;
+        if (error instanceof ApiError && (error.status===401 || error.status===403)) {
+          setActive(false);setDesk(null);setFeed(null);setAccounts([]);setRotate("");setPin("");
+          setVerified(false);setConfirm(false);setQuery("");setPath("/");setTrail([]);
+          pendingRequest.current=null;setStale(false);setError("DM access expired. Sign in again.");
+        } else setStale(true);
       } finally { pending = false; }
     }
     void refresh();

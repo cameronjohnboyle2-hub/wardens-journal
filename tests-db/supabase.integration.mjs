@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { randomUUID, randomBytes, createHmac } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import pg from 'pg';
+import { hash } from '@node-rs/argon2';
 
 const url=process.env.NEXT_PUBLIC_SUPABASE_URL;
 const dbUrl=process.env.LOCAL_DATABASE_URL;
@@ -20,8 +21,48 @@ if(local(dbUrl,['54322','54329']).pathname!=='/postgres' || !key || !service ||
    process.env.JOURNAL_LOCAL_INTEGRATION!=='1') throw Error('Local integration opt-in required');
 const options={auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}};
 const admin=createClient(url,service,options), db=new pg.Client({connectionString:dbUrl});
-const pinMarker='local-test-'+randomUUID();
+const origin=process.env.JOURNAL_ORIGIN;
+if(!origin || !['127.0.0.1','localhost','[::1]'].includes(new URL(origin).hostname) ||
+   !['3000','3100'].includes(new URL(origin).port) || new URL(origin).protocol!=='http:' ||
+   !process.env.JOURNAL_PIN_PEPPER) throw Error('Loopback app origin and PIN pepper required');
+const pin=String(100000+Math.floor(Math.random()*900000));
+const pinMarker=await hash(createHmac('sha256',process.env.JOURNAL_PIN_PEPPER).update(pin).digest('hex'),
+  {memoryCost:19456,timeCost:2,parallelism:1});
+function browser() {
+  const jar=new Map();
+  return async (path,body,extra={})=>{
+    const res=await fetch(origin+'/api/'+path,{method:body===undefined?'GET':'POST',
+      headers:{Origin:origin,Cookie:[...jar].map(([k,v])=>k+'='+v).join('; '),
+        ...(body===undefined?{}:{'Content-Type':'application/json'}),...extra},
+      ...(body===undefined?{}:{body:JSON.stringify(body)}),redirect:'error'});
+    for(const cookie of res.headers.getSetCookie()) {
+      const pair=cookie.split(';')[0], at=pair.indexOf('=');
+      if(at>0) jar.set(pair.slice(0,at),pair.slice(at+1));
+    }
+    return res;
+  };
+}
+async function subscribe(c,characterId) {
+  let receive;
+  const events=[];
+  const channel=c.channel('test-tick-'+randomUUID()).on('postgres_changes',{
+    event:'UPDATE',schema:'public',table:'journal_ticks',filter:'character_id=eq.'+characterId
+  },payload=>{events.push(payload);receive?.();});
+  subscriptions.push(()=>c.removeChannel(channel));
+  await new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>reject(Error('Realtime subscription timed out')),15000);
+    channel.subscribe(status=>{
+      if(status==='SUBSCRIBED'){clearTimeout(timer);resolve();}
+      else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'){clearTimeout(timer);reject(Error('Realtime unavailable'));}
+    });
+  });
+  return {events,wait:()=>events.length?Promise.resolve():new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>reject(Error('Realtime tick timed out')),15000);
+    receive=()=>{clearTimeout(timer);resolve();};
+  }),close:()=>c.removeChannel(channel)};
+}
 let pinsOwned=false;
+const subscriptions=[];
 const users=[], root=randomUUID(), child=randomUUID(), object='test/'+randomUUID()+'.png';
 const char=await db.connect().then(()=>db.query("select id,slug from journal.characters where active")).then(r=>Object.fromEntries(r.rows.map(x=>[x.slug,x.id])));
 const client=()=>createClient(url,key,options);
@@ -51,7 +92,8 @@ function totp(secret) {
 }
 try {
   const existing=await db.query('select from journal.pins where character_id=any($1::uuid[])',[[char.leafland,char.grug]]);
-  if(existing.rowCount) throw Error('Use a fresh disposable database without PINs');
+  const devices=await db.query('select from journal.devices where character_id=any($1::uuid[])',[[char.leafland,char.grug]]);
+  if(existing.rowCount || devices.rowCount) throw Error('Use a fresh disposable database without PINs or devices');
   pinsOwned=true;
   const a=await player(), a2=await player(), b=await player();
   assert.equal(await call(a.c,'journal_state'),null);
@@ -84,21 +126,54 @@ try {
   if(upload.error) throw Error('Local test upload failed');
   await db.query("insert into journal.assets(item_id,object_key,mime,alt_text) values($1,$2,'image/png','Local test map')",[root,object]);
   await denied(a.c,'journal_file',{item:root});
+  const http=browser(), other=browser();
+  assert.equal((await http('unlock',{character:'leafland',pin:pin==='000000'?'111111':'000000'})).status,401);
+  assert.equal((await http('unlock',{character:'leafland',pin})).status,200);
+  assert.equal((await other('unlock',{character:'grug',pin})).status,200);
+  const tick=await subscribe(a.c,char.leafland);
   const req=randomUUID();
   const change=await call(dm,'journal_submit',{req,op:'reveal',item:root,expected:1,scope:'selected',slugs:['leafland']});
   assert.equal(await call(dm,'journal_submit',{req,op:'reveal',item:root,expected:1,scope:'selected',slugs:['leafland']}),change);
+  await tick.wait();
+  assert.ok(tick.events.every(e=>e.new.character_id===char.leafland));
+  await tick.close();
+  // Reconnection must recover the current version from an authorized read.
+  const again=await subscribe(a.c,char.leafland);
+  const state=await http('journal');
+  assert.equal(state.status,200);
+  assert.ok((await state.json()).entries.some(e=>e.id===root));
+  const file=await http('items/'+root+'/file');
+  assert.equal(file.status,200);
+  const bytes=Buffer.from(await file.arrayBuffer());
+  assert.ok(bytes.equals(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/a1sAAAAASUVORK5CYII=','base64')));
+  const range=await http('items/'+root+'/file',undefined,{Range:'bytes=0-7'});
+  assert.equal(range.status,206);
+  assert.deepEqual(Buffer.from(await range.arrayBuffer()),bytes.subarray(0,8));
+  assert.equal((await other('items/'+root+'/file')).status,404);
   assert.equal((await call(a.c,'journal_file',{item:root})).key,object);
   await denied(b.c,'journal_file',{item:root});
   assert.ok((await call(a.c,'journal_state')).entries.some(e=>e.id===child));
   assert.ok(!(await call(b.c,'journal_state')).entries.some(e=>e.id===child));
   assert.equal((await call(dm,'journal_preview',{slug:'leafland'})).character,'leafland');
   await call(dm,'journal_submit',{req:randomUUID(),op:'undo',item:null,expected:null,scope:null,slugs:[],reverse_id:change});
+  await again.wait();
+  await again.close();
+  assert.equal((await http('items/'+root+'/file')).status,404);
+  assert.equal((await http('items/'+root+'/file',undefined,{Range:'bytes=0-7'})).status,404);
+  assert.equal((await http('logout',{})).status,200);
+  assert.equal((await http('journal')).status,401);
+  assert.equal((await other('logout',{})).status,200);
   await denied(a.c,'journal_file',{item:root});
   assert.ok((await a.c.storage.from('journal-private').download(object)).error);
   await call(admin,'journal_revoke_device',{uid:a.id});
   assert.equal(await call(a.c,'journal_state'),null);
   console.log('Local Supabase identity, MFA, file and reveal integration passed.');
 } finally {
+  await Promise.allSettled(subscriptions.map(close=>close()));
+  if(pinsOwned) {
+    const devices=await db.query('select user_id from journal.devices where character_id=any($1::uuid[])',[[char.leafland,char.grug]]);
+    for(const row of devices.rows) if(!users.includes(row.user_id)) users.push(row.user_id);
+  }
   if(pinsOwned) await db.query("delete from journal.pins where encoded_hash=$1 and character_id=any($2::uuid[])",[pinMarker,[char.leafland,char.grug]]);
   await db.query('delete from journal.reads where item_id=any($1::uuid[])',[[root,child]]);
   await db.query('delete from journal.changes where actor=any($1::uuid[])',[users]);
