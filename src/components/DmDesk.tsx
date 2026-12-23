@@ -1,8 +1,9 @@
 "use client";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type DemoSession } from "@/lib/client";
 import { characters, names, type Audience, type Character, type Desk, type Feed } from "@/lib/journal";
+import { Authenticator, DmSignIn } from "./IdentityForms";
 import { JournalFrame, JournalScreen } from "./JournalScreen";
 
 function audienceText(a: Audience) {
@@ -12,6 +13,12 @@ export function DmDesk() {
   const [active, setActive] = useState(false);
   const [ready, setReady] = useState(false);
   const [available, setAvailable] = useState(false);
+  const [backend,setBackend]=useState<"demo"|"supabase">("demo");
+  const [accounts,setAccounts]=useState<{id:string;slug:Character;name:string}[]>([]);
+  const [rotate,setRotate]=useState("");
+  const [pin,setPin]=useState("");
+  const [verified,setVerified]=useState(false);
+  const pendingRequest=useRef<{key:string;id:string}|null>(null);
   const [desk, setDesk] = useState<Desk | null>(null);
   const [id, setId] = useState("map");
   const [scope, setScope] = useState<Audience["scope"]>("selected");
@@ -27,12 +34,13 @@ export function DmDesk() {
   const [query, setQuery] = useState("");
   const load = useCallback(async () => {
     const data=await api<Desk>("dm/desk"); setDesk(data);
+    setId(old=>data.items.some(i=>i.id===old) ? old : (data.items.find(i=>/Yarrack.s Map/.test(i.title)) ?? data.items.find(i=>i.published))?.id ?? "");
   },[]);
   useEffect(()=>{
     let live=true;
-    api<{session: DemoSession | null}>("session").then(async r=>{
+    api<{session: DemoSession | null;mode?:"supabase"}>("session").then(async r=>{
       if (!live) return;
-      setAvailable(true);
+      setAvailable(true); setBackend(r.mode??"demo");
       if(r.session?.role==="dm") { await load(); if(live) setActive(true); }
       if(live) setReady(true);
     }).catch(()=>{ if(live) { setReady(true); setError("Local demo unavailable. Start with JOURNAL_DEMO=1."); } });
@@ -61,14 +69,14 @@ export function DmDesk() {
       } finally { pending = false; }
     }
     void refresh();
-    const timer = window.setInterval(refresh, 2000);
+    const timer = window.setInterval(refresh, backend==="supabase" ? 15000 : 2000);
     document.addEventListener("visibilitychange", refresh);
     return () => {
       controller.abort();
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, [active, busy, preview, confirm]);
+  }, [active, busy, preview, confirm, backend]);
   async function open() {
     setBusy(true); setError("");
     try { await api("unlock",{role:"dm"}); await load(); setActive(true); }
@@ -78,20 +86,36 @@ export function DmDesk() {
   async function change(action: object) {
     setBusy(true); setError("");
     try {
-      const data=await api<Desk>("dm/changes",action); setDesk(data); setFeed(null); setConfirm(false);
+      const key=JSON.stringify(action);
+      if(pendingRequest.current?.key!==key) pendingRequest.current={key,id:crypto.randomUUID()};
+      const data=await api<Desk>("dm/changes",{...action,requestId:pendingRequest.current.id}); pendingRequest.current=null; setDesk(data); setFeed(null); setConfirm(false);
     } catch(e) { setConfirm(false); setError(e instanceof Error ? e.message : "Change failed."); }
     finally { setBusy(false); }
   }
+  useEffect(()=>{
+    if(active && backend==="supabase") api<typeof accounts>("dm/characters").then(setAccounts).catch(()=>{});
+  },[active,backend]);
+  async function rotatePin(e:React.FormEvent) {
+    e.preventDefault();setBusy(true);setError("");
+    try {
+      await api("dm/characters/"+rotate+"/rotate",{pin});setPin("");setRotate("");setVerified(false);
+    } catch(err) {setError(err instanceof Error?err.message:"PIN rotation failed.");setVerified(false);}
+    finally {setBusy(false);}
+  }
   const item=desk?.items.find(i=>i.id===id);
   const audience: Audience={scope,to:scope==="selected" ? to : []};
-  if(!active) return <JournalFrame><main className="chooser"><span className="eyebrow">Local development</span>
-    <h1>DM desk</h1><p>Open a separate browser profile for the DM to keep player sessions active.</p>
-    {ready && available ? <button disabled={busy} onClick={()=>void open()}>Open local DM session</button> : <p>{ready ? "Local demo unavailable." : "Loading…"}</p>}
+  if(!active) return <JournalFrame><main className="chooser"><span className="eyebrow">{backend==="demo"?"Local development":"Private campaign"}</span>
+    <h1>DM desk</h1><p>Use a separate browser profile to keep player sessions active.</p>
+    {ready && available ? backend==="demo" ? <button disabled={busy} onClick={()=>void open()}>Open local DM session</button> :
+      <DmSignIn onReady={()=>{void load().then(()=>setActive(true)).catch(()=>setError("Unable to open desk."));}}/> : <p>{ready ? "Journal service unavailable." : "Loading…"}</p>}
+    {backend==="supabase" && <button onClick={()=>{void api("logout",{}).then(()=>window.location.reload()).catch(()=>setError("Sign out failed."));}}>Sign out</button>}
     {error && <p role="alert">{error}</p>}<p><Link href="/" prefetch={false}>Return to journal</Link></p></main></JournalFrame>;
   return <main className="desk-shell">
     <header className="desk-header">
       <h1><span>The Warden’s Journal</span> DM desk</h1>
-      <small>Local demo</small><Link href="/" prefetch={false}>Player journal</Link>
+      <small>{backend==="demo"?"Local demo":"Private campaign"}</small>
+      {backend==="supabase" && <button onClick={()=>{void api("logout",{}).then(()=>window.location.reload()).catch(()=>setError("Sign out failed."));}}>Sign out</button>}
+      <Link href="/" prefetch={false}>Player journal</Link>
     </header>
     {stale && <p role="status">Reconnecting… Audience and reading status may be out of date.</p>}
     {error && <p className="desk-error" role="alert">{error}</p>}
@@ -121,6 +145,18 @@ export function DmDesk() {
             <button disabled={busy} onClick={()=>item && void change({action:"reveal",id:item.id,revision:item.revision,audience})}>Confirm change</button>{" "}
             <button onClick={()=>setConfirm(false)}>Cancel</button></div>}
       </section>
+      {backend==="supabase" && <section><h2>Character PINs</h2>
+        <label>Character<select value={rotate} onChange={e=>{setRotate(e.target.value);setVerified(false);setPin("");}}>
+          <option value="">Choose a character</option>{accounts.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}
+        </select></label>
+        {rotate && !verified && <Authenticator onVerified={()=>setVerified(true)}/>}
+        {rotate && verified && <form className="auth-form" onSubmit={rotatePin}>
+          <label>New six-digit PIN<input type="password" inputMode="numeric" autoComplete="new-password" pattern="[0-9]{6}" maxLength={6}
+            value={pin} onChange={e=>setPin(e.target.value)} required/></label>
+          <p>Rotating a PIN signs out every device for this character.</p>
+          <button disabled={busy}>Rotate PIN</button>
+        </form>}
+      </section>}
       <section><h2>Change log</h2>{!desk?.changes.length && <p>No changes yet.</p>}
         {desk?.changes.map(c=><div className="log-row" key={c.id}><strong>{c.action} · {c.title}</strong>
           <p>{audienceText(c.audience)} · revision {c.revision}</p>
@@ -135,7 +171,7 @@ export function DmDesk() {
         {characters.map(c=><option key={c} value={c}>{names[c]}</option>)}
       </select>
       <div className="preview-window">
-        {feed ? <JournalScreen key={preview} feed={feed} path={path} query={query} setQuery={setQuery} readOnly
+        {feed ? <JournalScreen key={preview} feed={feed} path={path} query={query} setQuery={setQuery} readOnly previewCharacter={preview}
           go={p=>{setTrail(t=>[...t,path]);setPath(p);}} back={()=>{setPath(trail.at(-1) ?? "/");setTrail(t=>t.slice(0,-1));}}/> : <p>Loading preview…</p>}
       </div>
     </section></div>

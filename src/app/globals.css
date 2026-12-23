@@ -212,3 +212,7 @@ input[type=search], select { width: 100%; min-height: 44px; border: 1px solid #9
   .desk-header h1 span { display:none; }
   .desk-controls fieldset { grid-template-columns:repeat(auto-fit,minmax(115px,1fr)); }
 }
+
+.auth-form { display: grid; gap: 1rem; max-width: 24rem; margin-block: 1rem; }
+.auth-form form, .auth-form label { display: grid; gap: .5rem; }
+.auth-form form { gap: 1rem; }

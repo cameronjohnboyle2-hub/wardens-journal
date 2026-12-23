@@ -144,3 +144,24 @@ The updated [visual guide](design.md) supersedes the earlier stitched binding. K
 The visible DM desk polls the local server every two seconds. It preserves the reviewed revision during confirmation. “Delivered” in this prototype means accessible in that character’s feed. “Read by” means a device opened the current revision. Neither guarantees a person actually read it. Test by opening Yarrack’s Map as Leafland after a targeted reveal and watching the DM desk update before Undo. Thread recency includes only visible observations.
 
 Next checkpoint is 2A. Prioritize durable identity and storage over further visual polish. The process-local demo still resets on restart. Do not deploy its session picker.
+
+
+### Milestone 2 · Identity and delivery
+
+Draft implementation covers the local migration, synthetic fixture translation, verified DM MFA, PIN-bound anonymous devices, rotation, projected reads, transactional delivery and private file streaming. The illustrated journal and loopback demo remain available. No hosted service or campaign content has been configured.
+
+#### Disposable local setup
+
+Use Docker and the Supabase CLI with the checked-in configuration. Start a fresh local stack with `supabase start`, then apply migrations with `supabase db reset --local` **only on a disposable local project**. Never reset a hosted database. Set `LOCAL_DATABASE_URL` to the local database URL printed by the CLI. Run `psql "$LOCAL_DATABASE_URL" -v ON_ERROR_STOP=1 -f db/smoke.sql`. Insert the synthetic fixture once into the fresh database with `node scripts/seed-local.mjs`.
+
+Copy .env.example to .env.local and fill in the local URL and keys from the CLI. Generate independent high-entropy values for the three server secrets. Create and verify a local Supabase Auth user privately, then insert that user's ID into journal.dms as the database owner. Sign in at /dm and complete authenticator enrollment and verification. Rotate each character's PIN in the desk before opening a player journal. Never commit keys, passwords, PINs or authenticator secrets. Run `JOURNAL_BACKEND=supabase npm run dev` with the configured origin.
+
+The optional `tests-db/supabase.integration.mjs` requires a fresh disposable local stack and explicit `JOURNAL_LOCAL_INTEGRATION=1` plus the local environment variables. It creates synthetic test users and requires a database without PINs. Its cleanup is limited to its own records. Never run against a hosted stack.
+
+#### Verification and remaining work
+
+- `npm test` passed 13 tests, including the migration and projection checks using embedded PostgreSQL. Separate database tests also passed.
+- Lint, TypeScript checking and the production build passed.
+- Fourteen Playwright scenarios passed using the loopback demo and locally supplied Chromium. These do not verify Supabase Auth or Storage.
+- An on-disk embedded PostgreSQL close and reopen check verified persisted reveal and undo, with character-specific tick changes.
+- Docker and the Supabase CLI were unavailable in this environment. The actual Supabase migration, Auth and MFA, HTTP PIN rotation, Storage byte streaming and range behavior, and Realtime delivery still need verification against a disposable local stack. The optional integration script has not been run here. Recheck reconnect, concurrent writes and revoked devices against those services before marking 2A–2C complete.
