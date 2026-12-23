@@ -77,4 +77,70 @@ Use a separate Vercel preview with synthetic data. Before the personal release v
 
 ## Work record
 
-Planning baseline only. Implementation starts at 1A. After each checkpoint record the commit, checks run, outstanding risks and first unfinished step for the next session.
+### Milestone 1 · Local prototype
+
+Implemented on the `milestone-1-phone-prototype` review branch. The player routes use a server-only fixture projection, opaque HttpOnly demo cookies, per-character versions and visible-page polling. The DM desk supports audience changes, read-only previews, withdrawal and revision-aware undo. Player sharing widens only the selected fact. The application uses original generated field-journal illustrations, with a fallback when a portrait cannot load.
+
+Run locally with Node 24.24.0 and npm.
+
+```sh
+npm ci
+JOURNAL_DEMO=1 npm run dev
+```
+
+Open http://127.0.0.1:3000. Use separate browser profiles for Leafland, Grug and /dm. In both player views open The Lost Expedition and search for Boston. In /dm select Yarrack’s Map, keep Leafland selected, review and confirm. Only Leafland gains the map link. Open it, then undo the change in the DM log. Verify the link and search result disappear. A restart resets the process-local store and sessions.
+
+### Verification
+
+- `npm ci` completed with the committed lockfile.
+- `npm test` passed all 12 reference tests.
+- `npm run lint` and `npm run typecheck` passed.
+- `npm run test:e2e` passed four tests using Chromium 158 via `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`. The standard Playwright browser download returned HTTP 403 in this environment. A locally supplied Chromium executable was used for the successful run.
+- Browser tests cover three isolated contexts, targeted reveal and undo, search, sharing, reconnect, character switching, direct HTTP authorization, and widths of 320, 390 and 430 pixels.
+- `npm run build` passed. A production server with `JOURNAL_DEMO=1` still returned 404 for session, unlock, journal, DM desk and preview APIs. A client-bundle scan found none of the checked private fixture text.
+
+Screenshots use synthetic data.
+
+| Home | Threads | Detail | DM preview |
+| --- | --- | --- | --- |
+| [Home](screenshots/home.png) | [Threads](screenshots/threads.png) | [Detail](screenshots/detail.png) | [DM preview](screenshots/dm-preview.png) |
+
+### Limitations and next step
+
+The store is process-local and resets on restart. Demo identity selection is intentionally unauthenticated and restricted to development on loopback. The map is a synthetic placeholder with a text marker list. Leafland retains the original painting with both dire wolves. The other three portraits are provisional demo art. No Supabase, real PINs, hosted services, real campaign content or deployment were configured. Milestone 2 starts with disposable local Supabase migrations and policy tests.
+
+### Issue 2 · Journal presentation and navigation
+
+The original 390 × 844 detail view computed the toolbar as `display: block` in the screenshot build. The shared toolbar now uses an explicit, wrapping flex layout, 44px controls and space below it. Back restores the prior list position and focus. Search remains available in both player and read-only preview views.
+
+The chooser and player footer no longer link to the DM desk. Switch character and Share with party remain available. Open `/dm` directly in a separate local browser profile. Previewing does not mark entries read or allow sharing. The local demo still permits unauthenticated role selection at `/dm`; it is intended for loopback development only.
+
+The binding uses a repeating, fixed-size decorative SVG over a shaded fold. The three new original watercolor portraits use local WebP files with a typed mapping, reserved dimensions and a missing-image fallback. Balasar is shown as a dragonborn and Galador as an elven wizard. Grug’s appearance is provisional. All three new portraits are provisional demo art pending approved likenesses. No private references or campaign files were included.
+
+Screenshots below use synthetic data at 390 × 844. The DM screenshot shows the separate desktop desk.
+
+| Character | Home | Threads | Detail |
+| --- | --- | --- | --- |
+| Leafland | [Home](screenshots/leafland-home.png) | [Threads](screenshots/leafland-threads.png) | [Detail](screenshots/leafland-detail.png) |
+| Grug | [Home](screenshots/grug-home.png) | [Threads](screenshots/grug-threads.png) | [Detail](screenshots/grug-detail.png) |
+| Galador | [Home](screenshots/galador-home.png) | [Threads](screenshots/galador-threads.png) | [Detail](screenshots/galador-detail.png) |
+| Balasar | [Home](screenshots/balasar-home.png) | [Threads](screenshots/balasar-threads.png) | [Detail](screenshots/balasar-detail.png) |
+
+[Character chooser](screenshots/chooser.png) · [DM preview](screenshots/dm-preview.png)
+
+### Issue 2 verification
+
+Run the checks with Node 24.24.0 and npm. Browser screenshots can be regenerated with `JOURNAL_SCREENSHOTS=docs/screenshots npm run test:e2e` after installing Playwright Chromium. In this environment Chromium 158 was supplied through `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` using an externally installed `@sparticuz/chromium` executable.
+
+The browser suite checks the toolbar at 320, 390 and 430px with normal and 200% text, long headings, keyboard focus, search and Back restoration. It also checks player keyboard navigation and API role denial, read-only DM preview, binding on long pages, all four portraits and missing-art fallback. The original four browser scenarios and 12 reference tests remain in the suite.
+
+The final run passed `npm ci`, all 12 reference tests, lint, typecheck, all 14 browser tests and the production build. With `JOURNAL_DEMO=1` set on the production server, `/dm` and the tested session, journal, unlock, DM desk, preview and change endpoints all returned 404.
+
+
+### Illustrated journal revision
+
+The updated [visual guide](design.md) supersedes the earlier stitched binding. Keep the original five tabs, character permissions and Threads model. No additional game mechanics. Use the current browser captures in screenshots/ for further changes.
+
+The visible DM desk polls the local server every two seconds. It preserves the reviewed revision during confirmation. “Delivered” in this prototype means accessible in that character’s feed. “Read by” means a device opened the current revision. Neither guarantees a person actually read it. Test by opening Yarrack’s Map as Leafland after a targeted reveal and watching the DM desk update before Undo. Thread recency includes only visible observations.
+
+Next checkpoint is 2A. Prioritize durable identity and storage over further visual polish. The process-local demo still resets on restart. Do not deploy its session picker.
