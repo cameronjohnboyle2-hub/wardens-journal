@@ -181,8 +181,8 @@ function ImportStudio({onChanged}:{onChanged:()=>void}) {
   async function apply() {
     if(!review)return;setBusy(true);setError("");
     try {
-      await api("dm/imports/apply",{id:review.id,keys,publish,audience:publish?audience:{scope:"dm",to:[]}});
-      await load();setReview(null);setConfirm(false);setStatus("Selected entries applied.");onChanged();
+      await api("dm/imports/apply",{id:review.id,requestId:crypto.randomUUID(),selection:keys.map(key=>({key,...(publish?{publish:true,audience,allowBroaden:true}:{})}))});
+      const fresh=await api<BatchReview[]>("dm/imports");setBatches(fresh);setReview(fresh.find(b=>b.id===review.id)??null);setKeys([]);setConfirm(false);setStatus("Selected entries applied.");onChanged();
     } catch(e){
       setError(message(e));setConfirm(false);
       if(e instanceof ApiError && e.status===409) {
@@ -191,9 +191,9 @@ function ImportStudio({onChanged}:{onChanged:()=>void}) {
       }
     } finally{setBusy(false);}
   }
-  async function rollback(id:string) {
+  async function rollback(id:string,applicationId?:string) {
     setBusy(true);setError("");
-    try {await api("dm/imports/rollback",{id});await load();setReview(null);setStatus("Batch rolled back.");onChanged();}
+    try {await api("dm/imports/rollback",{id,applicationId});await load();setReview(null);setStatus("Batch rolled back.");onChanged();}
     catch(e){setError(message(e)+" Later edits must be resolved before rollback.");} finally{setBusy(false);}
   }
   return <section className="import-studio"><h2>Reviewed imports</h2>
@@ -207,10 +207,10 @@ function ImportStudio({onChanged}:{onChanged:()=>void}) {
     <label>Batch JSON<textarea rows={8} value={text} onChange={e=>setText(e.target.value)} spellCheck={false}/></label>
     <button disabled={busy||!text.trim()} onClick={()=>void stage()}>Validate and stage</button>
     {review && <section className="review-box"><h3>Review differences</h3>
-      <p>Choose additions and modifications to apply. Duplicates and conflicts are preserved.</p>
+      <p>{review.diff.filter(d=>d.status==="applied").length} of {review.diff.length} applied · {review.diff.filter(d=>d.status==="pending").length} pending · {review.diff.filter(d=>d.status==="conflict").length} conflicts</p>
       {review.restageRequired && <button disabled={busy} onClick={()=>void restage()}>Restage for review</button>}
       <ul className="diff-list">{review.diff.map(d=><li key={d.key}><label className="check-label">
-        <input type="checkbox" disabled={review.applied||review.rolledBack||!["addition","modification"].includes(d.status)}
+        <input type="checkbox" disabled={d.status!=="pending"}
           checked={keys.includes(d.key)} onChange={e=>{setKeys(old=>e.target.checked?[...old,d.key]:old.filter(k=>k!==d.key));setConfirm(false);}}/>
         <span><strong>{d.title}</strong><small>{d.key} · {d.status}</small></span></label>
         {d.status==="conflict" && <div><p>This entry has changed since this import was reviewed.</p>
@@ -221,7 +221,7 @@ function ImportStudio({onChanged}:{onChanged:()=>void}) {
       {comparison && <section><h3>Compare {comparison.key}</h3><h4>Current</h4>
         <pre>{JSON.stringify(comparison.current,null,2)}</pre><h4>Proposal</h4>
         <pre>{JSON.stringify(comparison.proposed,null,2)}</pre><button onClick={()=>setComparison(null)}>Close comparison</button></section>}
-      {!review.applied&&!review.rolledBack && <>
+      {<>
         <label className="check-label"><input type="checkbox" checked={publish} onChange={e=>{setPublish(e.target.checked);setConfirm(false);}}/>Publish selected entries immediately</label>
         {publish && <AudienceFields value={audience} onChange={a=>{setAudience(a);setConfirm(false);}}/>}
         {confirm ? <div className="review-box"><p>Apply {keys.length} entries · {publish?audienceLabel(audience):"Private drafts"}?</p>
@@ -229,6 +229,7 @@ function ImportStudio({onChanged}:{onChanged:()=>void}) {
           <button onClick={()=>setConfirm(false)}>Cancel</button></div> :
           <button disabled={busy||!keys.length} onClick={()=>setConfirm(true)}>Review import</button>}
       </>}
+      {review.applications?.filter(a=>!a.rolledBack).map(a=><p key={a.id}>Application · {a.keys.length} entries <button disabled={busy} onClick={()=>{if(window.confirm("Roll back this application?"))void rollback(review.id,a.id);}}>Roll back application</button></p>)}
     </section>}
     <section><h3>Batch history</h3>{!batches.length && <p>No staged batches.</p>}
       <ul className="diff-list">{batches.map(b=><li key={b.id}>

@@ -39,7 +39,7 @@ test('reviewed content writes, conflicts, imports and rollback are atomic and DM
     ]};
     const stage=()=>scalar('select public.journal_stage($1,$2)',[payload,'a'.repeat(64)]);
     const batch=await stage();
-    assert.deepEqual(batch.diff.map(x=>x.status),['addition','addition','addition']);
+    assert.deepEqual(batch.diff.map(x=>x.status),['pending','pending','pending']);
     assert.equal((await stage()).id,batch.id);
     assert.deepEqual((await scalar("select public.journal_batch_apply($1,array['unknown'],true,'party',array[]::text[])",[batch.id])).conflicts,['unknown']);
     await scalar("select public.journal_batch_apply($1,array['s21.crossing','s21.keeper','s21.fact'],true,'party',array[]::text[])",[batch.id]);
@@ -88,7 +88,7 @@ test('reviewed content writes, conflicts, imports and rollback are atomic and DM
       const batch=parseImport(JSON.parse(await readFile(new URL('../public/examples/'+file+'.json',import.meta.url),'utf8')));
       const payload={version:batch.version,session:batch.session,entries:batch.entries.map(doc=>({doc,digest:hash({session:batch.session,doc})}))};
       const staged=await scalar('select public.journal_stage($1,$2)',[payload,hash(payload)]);
-      assert.ok(staged.diff.every(x=>x.status==='addition'));
+      assert.ok(staged.diff.every(x=>x.status==='pending'));
       const keys=batch.entries.map(e=>e.sourceKey);
       await scalar("select public.journal_batch_apply($1,$2,true,'party',array[]::text[])",[staged.id,keys]);
       applied.push(staged.id);
@@ -181,4 +181,45 @@ test('private editorial edits leave player representations and ticks unchanged',
   await asDm();assert.ok((await q('select public.journal_desk()')).changes.filter(x=>x.itemId===fact).length>=5);
   assert.ok(hidden);
  } finally {await db.close();}
+});
+
+test('partial imports retain pending entries, retry safely and roll back atomically', async()=>{
+  const db=await database();
+  const q=async(sql,args=[])=>Object.values((await db.query(sql,args)).rows[0])[0];
+  const dm=randomUUID(), req=()=>randomUUID(), hash=v=>createHash('sha256').update(JSON.stringify(v)).digest('hex');
+  const entries=Array.from({length:30},(_,i)=>({doc:{sourceKey:'s30.e'+String(i).padStart(2,'0'),
+    kind:'thread',title:'Entry '+i,body:'Synthetic',aliases:[],linkKeys:[]},digest:hash(i)}));
+  const payload={version:1,session:30,entries};
+  const apply=(id,request,keys)=>q('select public.journal_import_apply($1,$2,$3)',[id,request,keys.map(key=>({key}))]);
+  try {
+    await db.exec(fixtureSql());
+    await db.query('insert into auth.users values($1,false,now())',[dm]);
+    await db.query('insert into journal.dms values($1)',[dm]);
+    await identity(db,'authenticated',dm,'aal2');
+    const batch=await q('select public.journal_stage($1,$2)',[payload,hash(payload)]);
+    const keys=entries.map(e=>e.doc.sourceKey);
+    const first=await apply(batch.id,req(),keys.slice(0,10));
+    assert.equal(first.count,10);
+    const reopened=await q('select public.journal_stage($1,$2)',[payload,hash(payload)]);
+    assert.equal(reopened.status,'partially_applied');
+    const request=req(), second=await apply(batch.id,request,keys.slice(10,20));
+    assert.deepEqual(await apply(batch.id,request,keys.slice(10,20)),second);
+    const state=(await q('select public.journal_batches()')).find(b=>b.id===batch.id);
+    assert.equal(state.diff.filter(e=>e.status==='pending').length,10);
+    await q('select public.journal_import_rollback($1,$2)',[batch.id,second.applicationId]);
+    const after=(await q('select public.journal_batches()')).find(b=>b.id===batch.id);
+    assert.equal(after.diff.filter(e=>e.status==='applied').length,10);
+    assert.equal(after.diff.filter(e=>e.status==='rolled_back').length,10);
+    assert.equal(after.diff.filter(e=>e.status==='pending').length,10);
+    const cat=await q('select public.journal_catalog()');
+    const item=cat.items.find(i=>i.sourceKey===keys[0]);
+    await q('select public.journal_save($1,$2,$3,$4)',[req(),item.id,item.revision,{...item.doc,title:'Manual edit'}]);
+    await assert.rejects(()=>q('select public.journal_import_rollback($1,null)',[batch.id]),/Conflict/);
+    const preserved=(await q('select public.journal_batches()')).find(b=>b.id===batch.id);
+    assert.equal(preserved.diff.filter(e=>e.status==='applied').length,10);
+    const missing={version:1,session:30,entries:[{doc:{sourceKey:'s30.child',parentKey:'s30.absent',
+      kind:'fact',title:'Child',body:'',aliases:[],linkKeys:[]},digest:hash('child')}]};
+    const dep=await q('select public.journal_stage($1,$2)',[missing,hash(missing)]);
+    assert.deepEqual((await apply(dep.id,req(),['s30.child'])).dependencies,[{key:'s30.child',missing:['s30.absent']}]);
+  } finally {await db.close();}
 });

@@ -21,6 +21,7 @@ export async function database() {
   await db.exec(await readFile(new URL('../supabase/migrations/202610010002_content_workflow.sql',import.meta.url),'utf8'));
   await db.exec(await readFile(new URL('../supabase/migrations/202610010003_import_snapshots.sql',import.meta.url),'utf8'));
   await db.exec(await readFile(new URL('../supabase/migrations/202610010004_player_revisions.sql',import.meta.url),'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/202610010005_partial_imports.sql',import.meta.url),'utf8'));
   return db;
 }
 export async function identity(db, role, sub, aal='aal1') {

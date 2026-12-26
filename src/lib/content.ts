@@ -17,9 +17,12 @@ export type ImportEntry = {
 export type ImportBatch = { version: 1; session: number; entries: ImportEntry[] };
 export type BatchReview = {
   id: string; applied: boolean; rolledBack: boolean; restageRequired?: boolean;
+  status?: "staged"|"partially_applied"|"completed"|"partially_rolled_back"|"rolled_back";
+  applications?: {id:string; keys:string[]; at:string; rolledBack:boolean}[];
   diff: { key: string; title: string; id: string | null; revision: number | null;
-    kind?: Kind; stale?: boolean; status: "addition"|"modification"|"duplicate"|"conflict"|"skipped"|"applied"|"rolled_back" }[];
+    kind?: Kind; stale?: boolean; status: "pending"|"addition"|"modification"|"duplicate"|"conflict"|"skipped"|"applied"|"rolled_back" }[];
 };
+export type ImportChoice = {key:string; publish?:boolean; audience?:Audience; allowBroaden?:boolean};
 export const blankDocument = (): ContentDocument => ({
   parentId:null, kind:"thread", title:"", body:"", aliases:[], session:null, links:[],
   audience:{scope:"dm",to:[]}, published:false, archived:false, shareable:false, citation:"", note:"",

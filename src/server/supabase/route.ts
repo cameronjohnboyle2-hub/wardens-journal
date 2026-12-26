@@ -100,17 +100,27 @@ export async function supabaseHandle(req:NextRequest, params:{path:string[]}, wr
     }
     if(write && route==="dm/imports/apply") {
       await dm();
-      if(!Array.isArray(body.keys) || body.keys.length>200 || body.keys.some(k=>typeof k!=="string" || !/^[a-z0-9][a-z0-9._:-]{0,119}$/.test(k))) bad();
-      const a=body.audience as Audience;
-      if(!a || !["dm","selected","party"].includes(a.scope) || !Array.isArray(a.to)) bad();
-      if(typeof body.publish!=="boolean") bad();
-      const result=await rpc<{conflicts?:string[]}>(client,"journal_batch_apply",{batch:uuid(body.id),keys:body.keys,publish:body.publish,
-        scope:a.scope,slugs:a.to.map(slug)});
-      if(result.conflicts) return apply(json({error:"This entry has changed since this import was reviewed.",conflicts:result.conflicts},409));
+      if(!Array.isArray(body.selection) || !body.selection.length || body.selection.length>200) bad();
+      const selection=(body.selection as unknown[]).map(v=>{
+        if(!v || typeof v!=="object" || Array.isArray(v)) return bad();
+        const c=v as Record<string,unknown>;
+        if(typeof c.key!=="string" || !/^[a-z0-9][a-z0-9._:-]{0,119}$/.test(c.key) ||
+          (c.publish!==undefined && typeof c.publish!=="boolean") ||
+          (c.allowBroaden!==undefined && typeof c.allowBroaden!=="boolean")) return bad();
+        const a=c.audience as Audience|undefined;
+        if(a && (!["dm","selected","party"].includes(a.scope) || !Array.isArray(a.to))) return bad();
+        return {key:c.key,...(c.publish===undefined?{}:{publish:c.publish}),
+          ...(a?{audience:{scope:a.scope,to:a.to.map(slug)}}:{}),
+          ...(c.allowBroaden===undefined?{}:{allowBroaden:c.allowBroaden})};
+      });
+      const result=await rpc<{conflicts?:string[];dependencies?:unknown[]}>(client,"journal_import_apply",
+        {batch:uuid(body.id),req:uuid(body.requestId),selection});
+      if(result.conflicts || result.dependencies) return apply(json({...result,
+        error:result.conflicts?"This entry has changed since this import was reviewed.":"Include the missing dependencies before applying."},409));
       return finish(result);
     }
     if(write && route==="dm/imports/rollback") {
-      await dm(); await rpc(client,"journal_batch_rollback",{batch:uuid(body.id)}); return finish({ok:true});
+      await dm(); await rpc(client,"journal_import_rollback",{batch:uuid(body.id),application:body.applicationId==null?null:uuid(body.applicationId)}); return finish({ok:true});
     }
     if(!write && route==="session") {
       let session:unknown=null;
