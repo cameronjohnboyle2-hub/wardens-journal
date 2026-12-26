@@ -145,7 +145,32 @@ function ImportStudio({onChanged}:{onChanged:()=>void}) {
   const [status,setStatus]=useState("");
   const load=useCallback(async()=>setBatches(await api<BatchReview[]>("dm/imports")),[]);
   useEffect(()=>{let live=true;api<BatchReview[]>("dm/imports").then(b=>{if(live)setBatches(b);}).catch(e=>{if(live)setError(message(e));});return ()=>{live=false;};},[]);
-  function open(b:BatchReview) {setReview(b);setKeys([]);setConfirm(false);setError("");}
+  const [comparison,setComparison]=useState<{key:string;current:unknown;proposed:unknown}|null>(null);
+  function open(b:BatchReview) {setReview(b);setKeys([]);setConfirm(false);setError("");setComparison(null);}
+  async function compare(key:string,decision?: "keep"|"refresh") {
+    if(!review)return;
+    setBusy(true);setError("");setConfirm(false);
+    try {
+      if(decision) {
+        await api("dm/imports/compare",{id:review.id,key,decision});
+        const fresh=await api<BatchReview[]>("dm/imports");
+        setBatches(fresh);setReview(fresh.find(b=>b.id===review.id)??null);setComparison(null);setKeys([]);
+        setStatus(decision==="refresh"?"Proposal refreshed. Review it before applying.":"Current entry kept.");
+      } else {
+        const result=await api<{key:string;current:unknown;proposed:unknown}>("dm/imports/compare",{id:review.id,key});
+        setComparison(result);
+      }
+    } catch(e){setError(message(e));} finally{setBusy(false);}
+  }
+  async function restage() {
+    if(!review)return;
+    setBusy(true);setError("");
+    try {
+      await api("dm/imports/restage",{id:review.id});
+      const fresh=await api<BatchReview[]>("dm/imports");setBatches(fresh);
+      setReview(fresh.find(b=>b.id===review.id)??null);setStatus("Batch restaged. Review all entries again.");
+    } catch(e){setError(message(e));} finally{setBusy(false);}
+  }
   async function stage() {
     setBusy(true);setError("");setStatus("");
     try {
@@ -158,7 +183,13 @@ function ImportStudio({onChanged}:{onChanged:()=>void}) {
     try {
       await api("dm/imports/apply",{id:review.id,keys,publish,audience:publish?audience:{scope:"dm",to:[]}});
       await load();setReview(null);setConfirm(false);setStatus("Selected entries applied.");onChanged();
-    } catch(e){setError(message(e));} finally{setBusy(false);}
+    } catch(e){
+      setError(message(e));setConfirm(false);
+      if(e instanceof ApiError && e.status===409) {
+        const fresh=await api<BatchReview[]>("dm/imports").catch(()=>null);
+        if(fresh){setBatches(fresh);setReview(fresh.find(b=>b.id===review.id)??null);}
+      }
+    } finally{setBusy(false);}
   }
   async function rollback(id:string) {
     setBusy(true);setError("");
@@ -177,10 +208,19 @@ function ImportStudio({onChanged}:{onChanged:()=>void}) {
     <button disabled={busy||!text.trim()} onClick={()=>void stage()}>Validate and stage</button>
     {review && <section className="review-box"><h3>Review differences</h3>
       <p>Choose additions and modifications to apply. Duplicates and conflicts are preserved.</p>
+      {review.restageRequired && <button disabled={busy} onClick={()=>void restage()}>Restage for review</button>}
       <ul className="diff-list">{review.diff.map(d=><li key={d.key}><label className="check-label">
         <input type="checkbox" disabled={review.applied||review.rolledBack||!["addition","modification"].includes(d.status)}
           checked={keys.includes(d.key)} onChange={e=>{setKeys(old=>e.target.checked?[...old,d.key]:old.filter(k=>k!==d.key));setConfirm(false);}}/>
-        <span><strong>{d.title}</strong><small>{d.key} · {d.status}</small></span></label></li>)}</ul>
+        <span><strong>{d.title}</strong><small>{d.key} · {d.status}</small></span></label>
+        {d.status==="conflict" && <div><p>This entry has changed since this import was reviewed.</p>
+          <button disabled={busy} onClick={()=>void compare(d.key)}>Compare changes</button>{" "}
+          <button disabled={busy} onClick={()=>void compare(d.key,"keep")}>Keep current entry</button>{" "}
+          <button disabled={busy} onClick={()=>void compare(d.key,"refresh")}>Refresh proposal against current version</button>
+        </div>}</li>)}</ul>
+      {comparison && <section><h3>Compare {comparison.key}</h3><h4>Current</h4>
+        <pre>{JSON.stringify(comparison.current,null,2)}</pre><h4>Proposal</h4>
+        <pre>{JSON.stringify(comparison.proposed,null,2)}</pre><button onClick={()=>setComparison(null)}>Close comparison</button></section>}
       {!review.applied&&!review.rolledBack && <>
         <label className="check-label"><input type="checkbox" checked={publish} onChange={e=>{setPublish(e.target.checked);setConfirm(false);}}/>Publish selected entries immediately</label>
         {publish && <AudienceFields value={audience} onChange={a=>{setAudience(a);setConfirm(false);}}/>}

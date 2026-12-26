@@ -19,6 +19,7 @@ export async function database() {
   `);
   await db.exec(await readFile(new URL('../supabase/migrations/202610010001_journal.sql',import.meta.url),'utf8'));
   await db.exec(await readFile(new URL('../supabase/migrations/202610010002_content_workflow.sql',import.meta.url),'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/202610010003_import_snapshots.sql',import.meta.url),'utf8'));
   return db;
 }
 export async function identity(db, role, sub, aal='aal1') {

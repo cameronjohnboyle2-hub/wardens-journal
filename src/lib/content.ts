@@ -16,9 +16,9 @@ export type ImportEntry = {
 };
 export type ImportBatch = { version: 1; session: number; entries: ImportEntry[] };
 export type BatchReview = {
-  id: string; applied: boolean; rolledBack: boolean;
+  id: string; applied: boolean; rolledBack: boolean; restageRequired?: boolean;
   diff: { key: string; title: string; id: string | null; revision: number | null;
-    status: "addition"|"modification"|"duplicate"|"conflict" }[];
+    kind?: Kind; stale?: boolean; status: "addition"|"modification"|"duplicate"|"conflict"|"skipped"|"applied"|"rolled_back" }[];
 };
 export const blankDocument = (): ContentDocument => ({
   parentId:null, kind:"thread", title:"", body:"", aliases:[], session:null, links:[],

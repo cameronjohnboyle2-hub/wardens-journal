@@ -89,14 +89,25 @@ export async function supabaseHandle(req:NextRequest, params:{path:string[]}, wr
     if(write && route==="dm/imports/stage") {
       await dm(); return finish(await stageImport(client,body.batch));
     }
+    if(write && route==="dm/imports/restage") {
+      await dm(); await rpc(client,"journal_restage",{batch:uuid(body.id)}); return finish({ok:true});
+    }
+    if(write && route==="dm/imports/compare") {
+      await dm();
+      if(typeof body.key!=="string" || !/^[a-z0-9][a-z0-9._:-]{0,119}$/.test(body.key) ||
+        (body.decision!=null && !["keep","refresh"].includes(String(body.decision)))) bad();
+      return finish(await rpc(client,"journal_import_compare",{batch:uuid(body.id),key:body.key,decision:body.decision??null}));
+    }
     if(write && route==="dm/imports/apply") {
       await dm();
       if(!Array.isArray(body.keys) || body.keys.length>200 || body.keys.some(k=>typeof k!=="string" || !/^[a-z0-9][a-z0-9._:-]{0,119}$/.test(k))) bad();
       const a=body.audience as Audience;
       if(!a || !["dm","selected","party"].includes(a.scope) || !Array.isArray(a.to)) bad();
       if(typeof body.publish!=="boolean") bad();
-      return finish(await rpc(client,"journal_batch_apply",{batch:uuid(body.id),keys:body.keys,publish:body.publish,
-        scope:a.scope,slugs:a.to.map(slug)}));
+      const result=await rpc<{conflicts?:string[]}>(client,"journal_batch_apply",{batch:uuid(body.id),keys:body.keys,publish:body.publish,
+        scope:a.scope,slugs:a.to.map(slug)});
+      if(result.conflicts) return apply(json({error:"This entry has changed since this import was reviewed.",conflicts:result.conflicts},409));
+      return finish(result);
     }
     if(write && route==="dm/imports/rollback") {
       await dm(); await rpc(client,"journal_batch_rollback",{batch:uuid(body.id)}); return finish({ok:true});

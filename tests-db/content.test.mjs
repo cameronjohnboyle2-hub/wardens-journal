@@ -41,9 +41,9 @@ test('reviewed content writes, conflicts, imports and rollback are atomic and DM
     const batch=await stage();
     assert.deepEqual(batch.diff.map(x=>x.status),['addition','addition','addition']);
     assert.equal((await stage()).id,batch.id);
-    await assert.rejects(()=>scalar("select public.journal_batch_apply($1,array['unknown'],true,'party',array[]::text[])",[batch.id]),/Conflict/);
+    assert.deepEqual((await scalar("select public.journal_batch_apply($1,array['unknown'],true,'party',array[]::text[])",[batch.id])).conflicts,['unknown']);
     await scalar("select public.journal_batch_apply($1,array['s21.crossing','s21.keeper','s21.fact'],true,'party',array[]::text[])",[batch.id]);
-    assert.ok((await scalar('select public.journal_stage($1,$2)',[payload,'a'.repeat(64)])).diff.every(x=>x.status==='duplicate'));
+    assert.ok((await scalar('select public.journal_stage($1,$2)',[payload,'a'.repeat(64)])).diff.every(x=>x.status==='applied'));
     await scalar('select public.journal_batch_rollback($1)',[batch.id]);
     assert.equal((await scalar('select public.journal_stage($1,$2)',[payload,'a'.repeat(64)])).rolledBack,true);
     await assert.rejects(()=>scalar('select public.journal_batch_rollback($1)',[batch.id]),/Conflict/);
@@ -93,10 +93,44 @@ test('reviewed content writes, conflicts, imports and rollback are atomic and DM
       await scalar("select public.journal_batch_apply($1,$2,true,'party',array[]::text[])",[staged.id,keys]);
       applied.push(staged.id);
       const repeated=await scalar('select public.journal_stage($1,$2)',[payload,hash(payload)]);
-      assert.ok(repeated.diff.every(x=>x.status==='duplicate'));
+      assert.ok(repeated.diff.every(x=>x.status==='applied'));
     }
     for(const id of applied.reverse()) await scalar('select public.journal_batch_rollback($1)',[id]);
     const edit=await scalar("select id from journal.items where source_key='s21.crossing'").catch(()=>null);
     assert.equal(edit,null); // direct journal access is denied to the DM role
   } finally { await db.close(); }
+});
+
+test('staged revisions reject competing and manual writes atomically',async()=>{
+  const db=await database(), dm=randomUUID();
+  const q=async(sql,args=[])=>Object.values((await db.query(sql,args)).rows[0])[0];
+  const stage=async(label,entries)=>q('select public.journal_stage($1,$2)',[
+    {version:1,session:7,entries:entries.map(([sourceKey,title])=>({doc:{sourceKey,kind:'thread',title,linkKeys:[]},digest:(title[0].charCodeAt(0).toString(16)).padStart(64,'0')}))},
+    label.repeat(64)]);
+  const apply=async(id,keys)=>q("select public.journal_batch_apply($1,$2,false,'dm',array[]::text[])",[id,keys]);
+  try {
+    await db.query('insert into auth.users values($1,false,now())',[dm]);
+    await db.query('insert into journal.dms values($1)',[dm]);
+    await identity(db,'authenticated',dm,'aal2');
+    const seed=await stage('a',[['test.root','Initial'],['test.other','Other']]);
+    await apply(seed.id,['test.root','test.other']);
+    const a=await stage('b',[['test.root','Alpha'],['test.other','Alternative']]);
+    const b=await stage('c',[['test.root','Beta']]);
+    assert.equal((await apply(b.id,['test.root'])).count,1);
+    assert.deepEqual((await apply(a.id,['test.root','test.other'])).conflicts,['test.root']);
+    const catalog=await q('select public.journal_catalog()');
+    assert.equal(catalog.items.find(i=>i.sourceKey==='test.root').doc.title,'Beta');
+    assert.equal(catalog.items.find(i=>i.sourceKey==='test.other').doc.title,'Other');
+    const c=await stage('d',[['test.root','Delta']]), e=await stage('e',[['test.root','Echo']]);
+    const results=await Promise.all([apply(c.id,['test.root']),apply(e.id,['test.root'])]);
+    assert.equal(results.filter(x=>x.count===1).length,1);
+    assert.equal(results.filter(x=>x.conflicts?.includes('test.root')).length,1);
+    const m=await stage('f',[['test.other','Manual proposal']]);
+    const current=(await q('select public.journal_catalog()')).items.find(i=>i.sourceKey==='test.other');
+    await q('select public.journal_save($1,$2,$3,$4)',[randomUUID(),current.id,current.revision,{...current.doc,title:'Manual edit'}]);
+    assert.deepEqual((await apply(m.id,['test.other'])).conflicts,['test.other']);
+    const n=await stage('1',[['test.new','New proposal']]), o=await stage('2',[['test.new','Occupied']]);
+    await apply(o.id,['test.new']);
+    assert.deepEqual((await apply(n.id,['test.new'])).conflicts,['test.new']);
+  } finally {await db.close();}
 });
