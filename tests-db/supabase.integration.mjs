@@ -179,18 +179,18 @@ try {
   const timings=[];
   async function awaitTickAfter(count) {
     const deadline=Date.now()+15000;
-    while(tick.events.length<=count && Date.now()<deadline) await new Promise(resolve=>setTimeout(resolve,25));
-    assert.ok(tick.events.length>count,'Delivery tick timed out');
+    while(again.events.length<=count && Date.now()<deadline) await new Promise(resolve=>setTimeout(resolve,25));
+    assert.ok(again.events.length>count,'Delivery tick timed out');
   }
   let benchmarkRevision=1;
   for(let i=0;i<10;i++) {
-    const before=tick.events.length, started=performance.now();
+    const before=again.events.length, started=performance.now();
     await call(dm,'journal_submit',{req:randomUUID(),op:'reveal',item:benchmark,expected:benchmarkRevision++,scope:'selected',slugs:['leafland']});
     await awaitTickAfter(before);
     const projection=await (await http('journal')).json();
     assert.ok(projection.entries.some(e=>e.id===benchmark),'Revealed item missing from projection');
     timings.push(Math.round(performance.now()-started));
-    const withdrawal=tick.events.length;
+    const withdrawal=again.events.length;
     await call(dm,'journal_submit',{req:randomUUID(),op:'reveal',item:benchmark,expected:benchmarkRevision++,scope:'dm',slugs:[]});
     await awaitTickAfter(withdrawal);
     assert.ok(!(await (await http('journal')).json()).entries.some(e=>e.id===benchmark),'Withdrawn item remains visible');
