@@ -8,6 +8,8 @@ Base review commit `eec1d218df5df9447f82f40115ad2a5b8572661d`. Work continues on
 | 2. Player revisions | Pushed `681e09ea91b457ba0172c4b9927d45e42aefe249` | Local database and permission tests passed |
 | 3. Partial imports | Pushed `10a214832a83f1b9132941c232b31dedb11840c8` | Local database tests passed, including 30-entry incremental application and rollback |
 | 4. Session numbering | Pushed `8bc57537d02f2c9602dd74bb164b205493fbf4d1` | Local ordering, parsing, undo and database tests passed |
-| 5. Import review | Implemented, awaiting push | Local database confirmation and authorization tests passed; live browser verification pending |
+| 5. Import review | Pushed `0b283431d059a477859b3f9ecde23cf4c00acd12` | Local database confirmation and authorization tests passed. npm ci, lint, typecheck, 22 tests, build and 17 demo browser tests passed. Live verification is in progress. |
 
 Record pushed SHAs and Actions results at each checkpoint. Final verification must run against the final PR head.
+
+A live integration cleanup failure in [run 51919621587](https://github.com/cameronjohnboyle2-hub/wardens-journal/actions/runs/51919621587) was corrected by removing synthetic player-version rows before deleting their parent test items.

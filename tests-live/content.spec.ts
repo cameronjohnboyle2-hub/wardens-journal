@@ -150,7 +150,7 @@ test("DM authoring, reviewed import, player isolation and private media on Supab
     await d.getByLabel("Batch JSON").fill(example);
     await d.getByRole("button",{name:"Validate and stage"}).click();
     await expect(d.getByRole("heading",{name:"Review differences"})).toBeVisible();
-    await shot(d,"import-desktop-overview");
+    await d.locator(".import-workspace").screenshot({path:out+"/import-desktop-overview.png"});
     const rows=d.locator(".import-list li");
     for(const row of await rows.all()) {
       await row.getByRole("checkbox").check();
@@ -192,6 +192,8 @@ test("DM authoring, reviewed import, player isolation and private media on Supab
       await post("dm/imports/stage",{batch:{version:1,session,entries:[{sourceKey:"live"+String(session).replace(".","p"),
         kind:"session",title:"Session "+session,body:"Synthetic session"}]}});
     }
+    await d.reload();
+    await d.getByRole("button",{name:"Imports",exact:true}).click();
     await d.getByRole("button",{name:/Survey record 0/}).click();
     await expect(d.getByText(/0 of 30 applied/)).toBeVisible();
     for(const i of Array.from({length:10},(_,i)=>i)) await d.getByRole("checkbox",{name:"Select Survey record "+i,exact:true}).check();
@@ -216,7 +218,7 @@ test("DM authoring, reviewed import, player isolation and private media on Supab
     await d.getByRole("button",{name:"Review import"}).click();
     await d.getByRole("button",{name:"Confirm import"}).click();
     await expect(d.getByText(/20 of 30 applied/)).toBeVisible();
-    await shot(d,"import-partial-progress");
+    await d.locator(".import-workspace").screenshot({path:out+"/import-partial-progress.png"});
     await d.getByRole("button",{name:"Close batch"}).click();
     const history=d.locator(".diff-list li").filter({hasText:"Survey record 0"});
     d.once("dialog",dialog=>dialog.accept());
