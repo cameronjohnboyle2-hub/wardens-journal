@@ -284,3 +284,45 @@ test('confirmation binds selection, audience, revisions and private comparison d
     await assert.rejects(()=>q('select public.journal_import_plan($1,$2)',[batch.id,selection]),/Unauthorized/);
   } finally {await db.close();}
 });
+
+test('restoring a parent previews indirect grants and rechecks child revisions',async()=>{
+  const db=await database(),dm=randomUUID();
+  const q=async(sql,args=[])=>Object.values((await db.query(sql,args)).rows[0])[0];
+  const hash=v=>createHash('sha256').update(JSON.stringify(v)).digest('hex');
+  try {
+    await db.query('insert into auth.users values($1,false,now())',[dm]);
+    await db.query('insert into journal.dms values($1)',[dm]);
+    await identity(db,'authenticated',dm,'aal2');
+    const party={scope:'party',to:[]}, leaf={scope:'selected',to:['leafland']};
+    async function stage(title,audience,initial=false) {
+      const root={sourceKey:'gate',kind:'thread',title,body:'Bridge',aliases:[],linkKeys:[]};
+      const child={...root,parentKey:'gate',sourceKey:'bell',kind:'fact',title:'Bell'};
+      const payload={version:1,session:7,entries:(initial?[root,child]:[root]).map(doc=>({doc,digest:hash(doc)}))};
+      const {id}=await q('select public.journal_stage($1,$2)',[payload,hash(payload)]);
+      const sel=payload.entries.map(e=>({key:e.doc.sourceKey,publish:true,allowBroaden:true,audience}));
+      const plan=()=>q('select public.journal_import_plan($1,$2)',[id,sel]);
+      const apply=token=>q('select public.journal_import_confirmed($1,$2,$3,$4)',[id,randomUUID(),sel,token]);
+      return {plan,apply};
+    }
+    {
+      const op=await stage('Open',party,true);
+      const p=await op.plan();
+      assert.equal(p.newlyVisible.grug.length,2);
+      await op.apply(p.token);
+    }
+    const hide=await stage('Hidden',leaf);
+    await hide.apply((await hide.plan()).token);
+    const restore=await stage('Restored',party);
+    const before=await restore.plan();
+    assert.deepEqual(before.newlyVisible.grug.map(e=>e.key).sort(),['bell','gate']);
+    assert.equal(before.newlyVisible.leafland,undefined);
+    const item=(await q('select public.journal_catalog()')).items.find(i=>i.sourceKey==='bell');
+    await q('select public.journal_save($1,$2,$3,$4)',[randomUUID(),item.id,item.revision,{...item.doc,title:'Updated bell',audience:leaf}]);
+    assert.equal((await restore.apply(before.token)).stalePlan,true);
+    const after=await restore.plan();
+    assert.deepEqual(after.newlyVisible.grug.map(e=>e.key),['gate']);
+    await restore.apply(after.token);
+    const preview=await q("select public.journal_preview('grug')");
+    assert.deepEqual(preview.entries.map(e=>e.title),['Restored']);
+  } finally {await db.close();}
+});

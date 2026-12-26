@@ -24,6 +24,7 @@ export async function database() {
   await db.exec(await readFile(new URL('../supabase/migrations/202610010005_partial_imports.sql',import.meta.url),'utf8'));
   await db.exec(await readFile(new URL('../supabase/migrations/202610010006_session_numbering.sql',import.meta.url),'utf8'));
   await db.exec(await readFile(new URL('../supabase/migrations/202610010007_import_review.sql',import.meta.url),'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/202610010008_import_child_visibility.sql',import.meta.url),'utf8'));
   // Test helpers exercise the same confirmation boundary as the UI.
   await db.exec(`
     create function public.test_import_apply(batch uuid,req uuid,selection jsonb) returns jsonb
