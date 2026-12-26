@@ -1,0 +1,27 @@
+import { PGlite } from '@electric-sql/pglite';
+import { readFile } from 'node:fs/promises';
+
+export async function database() {
+  const db = new PGlite();
+  await db.exec(`
+    create role anon; create role authenticated; create role service_role bypassrls;
+    create schema auth;
+    create table auth.users(id uuid primary key, is_anonymous boolean, email_confirmed_at timestamptz);
+    create function auth.jwt() returns jsonb language sql stable as
+      $$ select coalesce(nullif(current_setting('request.jwt.claims',true),'')::jsonb,'{}'::jsonb) $$;
+    create function auth.uid() returns uuid language sql stable as
+      $$ select (auth.jwt()->>'sub')::uuid $$;
+    grant usage on schema auth to anon,authenticated,service_role;
+    create schema storage;
+    create table storage.objects(bucket_id text);
+    alter table storage.objects enable row level security;
+    create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
+  `);
+  await db.exec(await readFile(new URL('../supabase/migrations/202610010001_journal.sql',import.meta.url),'utf8'));
+  return db;
+}
+export async function identity(db, role, sub, aal='aal1') {
+  // Role names are fixed by tests, never user input.
+  if (!['anon','authenticated','service_role'].includes(role)) throw Error('invalid role');
+  await db.exec(`reset role; set request.jwt.claims = '${JSON.stringify({sub,aal})}'; set role ${role}`);
+}

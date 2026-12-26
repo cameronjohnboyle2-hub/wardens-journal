@@ -4,7 +4,7 @@
 
 A private phone companion for one Aurelia table. A player should be able to find a forgotten name, open the map just handed to them, or remember what they promised someone before the conversation moves on.
 
-**Status** · [Milestone 1](docs/build.md#1-a-working-phone-prototype) is implemented as a local synthetic prototype. No hosted services or live campaign data are configured.
+**Status** · Milestone 2 identity and delivery are in draft review. Local Supabase end-to-end verification remains pending. No hosted services or live campaign data are configured.
 
 | Read in order | Use it for |
 | --- | --- |
@@ -38,3 +38,6 @@ JOURNAL_DEMO=1 npm run dev
 Open [http://127.0.0.1:3000](http://127.0.0.1:3000). Use separate browser profiles for Leafland, Grug and the [DM desk](http://127.0.0.1:3000/dm). Follow [the walkthrough](START-HERE.md#try-the-result). Restart the server to reset all demo changes and sessions. The demo is disabled in production.
 
 See [the work record](docs/build.md#work-record) for verification, limitations and screenshots.
+
+
+For disposable local Supabase setup and verification, see [Milestone 2](docs/build.md#milestone-2--identity-and-delivery).

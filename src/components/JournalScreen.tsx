@@ -16,7 +16,7 @@ type Props = {
   feed: Feed; path: string; go: (path: string) => void; back: () => void;
   query: string; setQuery: (q: string) => void; readOnly?: boolean;
   onShare?: (e: Entry) => Promise<void>; switchCharacter?: () => void;
-  notice?: Entry | null;
+  notice?: Entry | null; previewCharacter?: import("@/lib/journal").Character;
 };
 function NavLink({ to, go, children, className, id, current }: {
   to: string; go: (p: string) => void; children: React.ReactNode; className?: string; id?: string; current?: boolean;
@@ -66,7 +66,7 @@ function MapView({ entry, markers }: { entry: Entry; markers: Entry[] }) {
     {markers.length>0 && <><h3>Map notes</h3><ul>{markers.map(m=><li key={m.id}>{m.title}{m.body && " — "+m.body}</li>)}</ul></>}
   </section>;
 }
-function Detail({ entry, feed, go, onShare, readOnly }: { entry: Entry; feed: Feed } & Pick<Props,"go"|"onShare"|"readOnly">) {
+function Detail({ entry, feed, go, onShare, readOnly, previewCharacter }: { entry: Entry; feed: Feed } & Pick<Props,"go"|"onShare"|"readOnly"|"previewCharacter">) {
   const [confirm, setConfirm] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -84,6 +84,7 @@ function Detail({ entry, feed, go, onShare, readOnly }: { entry: Entry; feed: Fe
       entry.kind === "thread" && /lost expedition/i.test(entry.title) ? <LandscapeArt/> : entry.kind !== "chapter" && <div className="detail-art"><Vignette kind={entry.kind} title={entry.title}/></div>}
     {entry.session && <p className="session-label">Session {entry.session}</p>}
     {entry.body && <p className={entry.kind==="chapter" ? "chapter-body" : "detail-body"}>{entry.body}</p>}
+    {entry.assetAlt && <p><a href={previewCharacter?"/api/dm/preview/"+previewCharacter+"/"+encodeURIComponent(entry.id)+"/file":"/api/items/"+encodeURIComponent(entry.id)+"/file"} target="_blank" rel="noreferrer">Open attachment · {entry.assetAlt}</a></p>}
     {!!entry.aliases.length && <p className="aliases">Also known as {entry.aliases.join(", ")}</p>}
     {children.some(e=>e.kind!=="marker") && <section><h2>{entry.kind==="thread" ? "Your observations" : "Notes"}</h2>
       {children.filter(e=>e.kind!=="marker").map(e=><div className="observation" key={e.id}>
@@ -126,7 +127,7 @@ export function JournalScreen(props: Props) {
     {!isSearch && <button className="icon-button" aria-label="Search journal" onClick={()=>go("/search")}><Icon name="search" size={25}/></button>}
   </div>;
   let content: React.ReactNode;
-  if (detailId) content = detail ? <Detail entry={detail} feed={feed} go={go} onShare={props.onShare} readOnly={props.readOnly}/> : <><h1>Entry unavailable</h1><p>This entry is unavailable.</p><button onClick={back}>Go back</button></>;
+  if (detailId) content = detail ? <Detail entry={detail} feed={feed} go={go} onShare={props.onShare} readOnly={props.readOnly} previewCharacter={props.previewCharacter}/> : <><h1>Entry unavailable</h1><p>This entry is unavailable.</p><button onClick={back}>Go back</button></>;
   else if (isSearch) {
     const results = searchEntries(feed.entries,query);
     content = <><h1>Search</h1><label className="field-label" htmlFor="journal-search">Search your journal</label>
