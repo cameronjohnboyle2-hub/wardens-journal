@@ -67,6 +67,7 @@ test("DM authoring, reviewed import, player isolation and private media on Supab
   const one=await browser.newContext({viewport:{width:390,height:844}});
   const two=await browser.newContext({viewport:{width:320,height:760}});
   const second=await browser.newContext({viewport:{width:430,height:850}});
+  for(const context of [dm,one,two,second]) {context.setDefaultTimeout(15000);context.setDefaultNavigationTimeout(30000);}
   const d=await dm.newPage(), a=await one.newPage(), b=await two.newPage(), a2=await second.newPage();
   try {
     await d.goto("/dm");
@@ -89,12 +90,15 @@ test("DM authoring, reviewed import, player isolation and private media on Supab
     console.log("Opening entry editor.");
     await d.getByRole("button",{name:"Entries",exact:true}).click();
     await d.getByRole("button",{name:"New entry"}).click();
+    console.log("Editor opened.");
     console.log("Entering synthetic document.");
     await d.getByLabel("Title",{exact:true}).fill("Synthetic private letter");
     await d.getByLabel("Player text").fill("A copper seal.");
     await d.getByLabel("Audience",{exact:true}).selectOption("selected");
+    console.log("Audience selected.");
     await d.getByLabel("Balasar",{exact:true}).check();
     await d.getByLabel("Published",{exact:true}).check();
+    console.log("Publication selected.");
     console.log("Reviewing synthetic document.");
     await d.getByRole("button",{name:"Review save"}).click();
     await d.getByRole("button",{name:"Confirm save"}).click();

@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, createHash } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { parseImport } from '../src/lib/content.ts';
 import { database, identity } from './harness.mjs';
 import { fixtureSql } from '../scripts/fixture-sql.mjs';
 
@@ -79,6 +81,21 @@ test('reviewed content writes, conflicts, imports and rollback are atomic and DM
     const changed=structuredClone(payload2);changed.entries[0].digest='6'.repeat(64);
     const conflict=await scalar('select public.journal_stage($1,$2)',[changed,'c'.repeat(64)]);
     assert.equal(conflict.diff.find(x=>x.key==='s22.a').status,'conflict');
+    // Exercise the downloadable campaign in its documented session order.
+    const hash=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
+    const applied=[];
+    for(const file of ['copper-crossing','copper-crossing-session-22','copper-crossing-session-23']) {
+      const batch=parseImport(JSON.parse(await readFile(new URL('../public/examples/'+file+'.json',import.meta.url),'utf8')));
+      const payload={version:batch.version,session:batch.session,entries:batch.entries.map(doc=>({doc,digest:hash({session:batch.session,doc})}))};
+      const staged=await scalar('select public.journal_stage($1,$2)',[payload,hash(payload)]);
+      assert.ok(staged.diff.every(x=>x.status==='addition'));
+      const keys=batch.entries.map(e=>e.sourceKey);
+      await scalar("select public.journal_batch_apply($1,$2,true,'party',array[]::text[])",[staged.id,keys]);
+      applied.push(staged.id);
+      const repeated=await scalar('select public.journal_stage($1,$2)',[payload,hash(payload)]);
+      assert.ok(repeated.diff.every(x=>x.status==='duplicate'));
+    }
+    for(const id of applied.reverse()) await scalar('select public.journal_batch_rollback($1)',[id]);
     const edit=await scalar("select id from journal.items where source_key='s21.crossing'").catch(()=>null);
     assert.equal(edit,null); // direct journal access is denied to the DM role
   } finally { await db.close(); }

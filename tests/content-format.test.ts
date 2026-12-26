@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { blankDocument, parseDocument, parseImport } from "../src/lib/content";
 
 test("synthetic import and template validate and normalize consistently",async()=>{
-  for(const name of ["import-template","copper-crossing"]) {
+  for(const name of ["import-template","copper-crossing","copper-crossing-session-22","copper-crossing-session-23"]) {
     const input=JSON.parse(await readFile(new URL("../public/examples/"+name+".json",import.meta.url),"utf8"));
     const batch=parseImport(input);
     assert.deepEqual(parseImport(batch),batch);
