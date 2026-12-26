@@ -238,6 +238,7 @@ test("DM authoring, reviewed import, player isolation and private media on Supab
     await d.reload();
     await d.getByRole("button",{name:"Imports",exact:true}).click();
     await d.getByRole("button",{name:/Survey record 0/}).filter({hasText:"staged"}).first().click();
+    await d.locator(".import-list li").first().getByRole("button").click();
     await d.getByRole("button",{name:"Compare changes"}).click();
     await d.locator(".import-workspace").screenshot({path:out+"/import-conflict.png"});
     await d.getByRole("button",{name:"Refresh proposal against current version"}).click();

@@ -21,7 +21,8 @@ function display(key:keyof ReviewDocument,value:ReviewDocument[keyof ReviewDocum
 export function ImportDiff({current,proposed}:{current:ReviewDocument|null;proposed:ReviewDocument}) {
   const [showUnchanged,setShowUnchanged]=useState(false);
   function group(fields:Field[]) {
-    const changed=fields.filter(([key])=>!current || display(key,current[key])!==display(key,proposed[key]));
+    const changed=fields.filter(([key])=>current?display(key,current[key])!==display(key,proposed[key]):
+      !["None","No"].includes(display(key,proposed[key])) || key==="published" || key==="shareable");
     const unchanged=fields.filter(([key])=>current && display(key,current[key])===display(key,proposed[key]));
     return <>
       {changed.map(([key,label])=><section className="import-field" key={key}><h4>{label}</h4>

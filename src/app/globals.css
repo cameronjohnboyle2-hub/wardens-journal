@@ -316,3 +316,22 @@ textarea { font:inherit; color:inherit; }
   .import-values { grid-template-columns:1fr; }
   .import-header { flex-wrap:wrap; }
 }
+
+/* Keep the review workspace wide enough for two readable versions. */
+.desk-shell .import-studio { max-width:none; }
+.desk-shell .import-workspace { padding:1rem; border:1px solid var(--line); border-radius:12px; }
+.desk-shell .import-header h2,.desk-shell .import-detail h3,.desk-shell .import-diff h3,
+.desk-shell .import-confirm h3 { font-family:Georgia,serif; letter-spacing:-.015em; }
+.desk-shell .import-header h2 { font-size:2rem; }
+.desk-shell .import-studio .import-list li button {
+  background:transparent; color:#f8f4ea; border:1px solid transparent; font-weight:600;
+}
+.desk-shell .import-studio .import-list li button:hover { background:#3b3028; }
+.desk-shell .import-studio .import-list li.active button { border-color:#aa815b; }
+.desk-shell .import-list li small { color:#d1bda9; }
+.desk-shell .import-detail { background:#25221f; }
+.desk-shell .import-audience p { color:#c1ccd1; font-weight:400; }
+@media(max-width:760px) {
+  .desk-shell .import-workspace { padding:.65rem; }
+  .desk-shell .import-header h2 { font-size:1.6rem; }
+}

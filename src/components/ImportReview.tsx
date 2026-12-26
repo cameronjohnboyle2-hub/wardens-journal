@@ -10,7 +10,7 @@ const statuses=["pending","duplicate","conflict","applied","skipped","rolled_bac
 const errorText=(e:unknown)=>e instanceof Error?e.message:"The request failed.";
 export function ImportReview({batch,onRefresh,onClose,onChanged}:{batch:BatchReview;onRefresh:()=>Promise<void>;onClose:()=>void;onChanged:()=>void}) {
   const [details,setDetails]=useState<ReviewDetail[]|null>(null);
-  const [active,setActive]=useState<string|null>(null);
+  const [active,setActive]=useState<string|null>(batch.diff[0]?.key??null);
   const [mobileDetail,setMobileDetail]=useState(false);
   const [filter,setFilter]=useState("all");
   const [search,setSearch]=useState("");
