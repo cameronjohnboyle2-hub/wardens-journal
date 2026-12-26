@@ -107,7 +107,7 @@ export function ImportReview({batch,onRefresh,onClose,onChanged}:{batch:BatchRev
     <div className={"import-columns"+(mobileDetail?" show-detail":"")}>
       <aside className="import-list" aria-label="Batch entries">
         <label>Search entries<input type="search" value={search} onChange={e=>setSearch(e.target.value)}/></label>
-        <label>Status<select value={filter} onChange={e=>setFilter(e.target.value)}>
+        <label>Status<select aria-label="Status" value={filter} onChange={e=>setFilter(e.target.value)}>
           <option value="all">All statuses</option>{statuses.map(s=><option key={s} value={s}>{s.replace("_"," ")}</option>)}
         </select></label>
         <div className="import-list-scroll" ref={listRef}><ul>{visible.map(row=><li key={row.key} className={active===row.key?"active":""}>
@@ -138,7 +138,7 @@ export function ImportReview({batch,onRefresh,onClose,onChanged}:{batch:BatchRev
             <legend>Publication and audience</legend>
             <label className="check-label"><input type="checkbox" checked={proposal.published}
               onChange={e=>patchChoice({publish:e.target.checked,...(!e.target.checked?{audience:{scope:"dm",to:[]}}:{})})}/> Publish entry</label>
-            <label>Audience<select value={audience.scope} disabled={!proposal.published}
+            <label>Audience<select aria-label="Audience" value={audience.scope} disabled={!proposal.published}
               onChange={e=>patchChoice({audience:{scope:e.target.value as Audience["scope"],to:[]},allowBroaden:false})}>
               <option value="dm">DM only</option><option value="selected">Selected characters</option><option value="party">Entire party</option>
             </select></label>

@@ -13,3 +13,5 @@ Base review commit `eec1d218df5df9447f82f40115ad2a5b8572661d`. Work continues on
 Record pushed SHAs and Actions results at each checkpoint. Final verification must run against the final PR head.
 
 A live integration cleanup failure in [run 51919621587](https://github.com/cameronjohnboyle2-hub/wardens-journal/actions/runs/51919621587) was corrected by removing synthetic player-version rows before deleting their parent test items.
+
+[Run 51921218891](https://github.com/cameronjohnboyle2-hub/wardens-journal/actions/runs/51921218891) passed the demo and live integration checks. Its live browser scenario exposed an ambiguous audience control label, now explicitly labelled for assistive technology and browser tests.
