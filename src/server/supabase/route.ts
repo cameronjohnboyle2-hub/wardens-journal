@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { characters, type Audience, type Feed } from "@/lib/journal";
 import { JournalError } from "@/server/repository";
+import { stageImport, uploadAsset, validatedDocument } from "./content";
 import { admin, checkOrigin, configured, hashPin, networkBucket, recentlyVerified, rpc, serverClient,
   user, validPin, verificationCookie, verifyPin, streamAsset } from "./service";
 export { configured };
@@ -23,7 +24,8 @@ export async function supabaseHandle(req:NextRequest, params:{path:string[]}, wr
   const {client,apply}=serverClient(req);
   try {
     if(write) checkOrigin(req);
-    const body:Record<string,unknown>=write ? await req.json().catch(bad) : {};
+    const upload=write && params.path.length===3 && params.path[0]==="dm" && params.path[1]==="assets";
+    const body:Record<string,unknown>=write && !upload ? await req.json().catch(bad) : {};
     if(!body || typeof body!=="object" || Array.isArray(body)) bad();
     const path=params.path, route=path.join("/");
     const finish=(data:unknown)=>apply(json(data));
@@ -37,6 +39,44 @@ export async function supabaseHandle(req:NextRequest, params:{path:string[]}, wr
     async function feed() {
       const data=await rpc<(Feed & {characterId?:string})|null>(client,"journal_state");
       return data ?? unauthorized();
+    }
+    if(upload) {
+      await dm();
+      await uploadAsset(req,client,uuid(path[2]),rev(Number(req.headers.get("x-journal-revision"))));
+      return finish({ok:true});
+    }
+    if(!write && route==="dm/catalog") { await dm(); return finish(await rpc(client,"journal_catalog")); }
+    if(!write && path.length===3 && path[0]==="dm" && path[1]==="documents") {
+      await dm(); return finish(await rpc(client,"journal_document",{item:uuid(path[2])}));
+    }
+    if(write && route==="dm/documents") {
+      await dm();
+      const item=body.id==null?null:uuid(body.id);
+      const id=await rpc<string>(client,"journal_save",{req:uuid(body.requestId),item,
+        expected:item?rev(body.revision):null,doc:validatedDocument(body.doc)});
+      return finish({id});
+    }
+    if(write && route==="dm/documents/undo") {
+      await dm();
+      if(typeof body.changeId!=="string" || !/^\d+$/.test(body.changeId)) bad();
+      await rpc(client,"journal_document_undo",{req:uuid(body.requestId),change_id:body.changeId});
+      return finish({ok:true});
+    }
+    if(!write && route==="dm/imports") { await dm(); return finish(await rpc(client,"journal_batches")); }
+    if(write && route==="dm/imports/stage") {
+      await dm(); return finish(await stageImport(client,body.batch));
+    }
+    if(write && route==="dm/imports/apply") {
+      await dm();
+      if(!Array.isArray(body.keys) || body.keys.length>200 || body.keys.some(k=>typeof k!=="string" || !/^[a-z0-9][a-z0-9._:-]{0,119}$/.test(k))) bad();
+      const a=body.audience as Audience;
+      if(!a || !["dm","selected","party"].includes(a.scope) || !Array.isArray(a.to)) bad();
+      if(typeof body.publish!=="boolean") bad();
+      return finish(await rpc(client,"journal_batch_apply",{batch:uuid(body.id),keys:body.keys,publish:body.publish,
+        scope:a.scope,slugs:a.to.map(slug)}));
+    }
+    if(write && route==="dm/imports/rollback") {
+      await dm(); await rpc(client,"journal_batch_rollback",{batch:uuid(body.id)}); return finish({ok:true});
     }
     if(!write && route==="session") {
       let session:unknown=null;

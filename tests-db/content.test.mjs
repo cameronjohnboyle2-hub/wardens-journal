@@ -45,6 +45,35 @@ test('reviewed content writes, conflicts, imports and rollback are atomic and DM
     await scalar('select public.journal_batch_rollback($1)',[batch.id]);
     assert.equal((await scalar('select public.journal_stage($1,$2)',[payload,'a'.repeat(64)])).rolledBack,true);
     await assert.rejects(()=>scalar('select public.journal_batch_rollback($1)',[batch.id]),/Conflict/);
+    // Editing after a batch prevents its rollback from partially restoring other rows.
+    const payload2={version:1,session:22,entries:[
+      {doc:{sourceKey:'s22.a',kind:'thread',title:'A',body:'First',aliases:[],linkKeys:[]},digest:'4'.repeat(64)},
+      {doc:{sourceKey:'s22.b',kind:'person',title:'B',body:'Second',aliases:[],linkKeys:[]},digest:'5'.repeat(64)}
+    ]};
+    const b2=await scalar('select public.journal_stage($1,$2)',[payload2,'b'.repeat(64)]);
+    await scalar("select public.journal_batch_apply($1,array['s22.a','s22.b'],false,'dm',array[]::text[])",[b2.id]);
+    const cat=await scalar('select public.journal_catalog()');
+    const a=cat.items.find(x=>x.sourceKey==='s22.a');
+    await scalar('select public.journal_save($1,$2,$3,$4)',[req(),a.id,a.revision,{...a.doc,title:'Manual edit'}]);
+    await assert.rejects(()=>scalar('select public.journal_batch_rollback($1)',[b2.id]),/Conflict/);
+    const still=await scalar('select public.journal_catalog()');
+    assert.equal(still.items.find(x=>x.id===a.id).doc.title,'Manual edit');
+    assert.ok(still.items.some(x=>x.sourceKey==='s22.b' && !x.doc.archived));
+    const history=(await scalar('select public.journal_desk()')).changes;
+    const change=history.find(c=>c.operation==='edit' && c.itemId===a.id);
+    await assert.rejects(()=>scalar("select public.journal_submit($1,'undo',null,null,null,array[]::text[],$2)",[req(),change.id]),/Conflict/);
+    await scalar('select public.journal_document_undo($1,$2)',[req(),change.id]);
+    assert.equal((await scalar('select public.journal_document($1)',[a.id])).title,'A');
+    const afterUndo=await scalar('select public.journal_document($1)',[a.id]);
+    await scalar('select public.journal_asset($1,$2,$3,$4,$5,$6)',[
+      req(),a.id,afterUndo.revision,a.id+'/'+req(),'image/png','Synthetic seal']);
+    assert.equal((await scalar('select public.journal_document($1)',[a.id]))._asset.alt_text,'Synthetic seal');
+    const assetChange=(await scalar('select public.journal_desk()')).changes.find(c=>c.operation==='asset');
+    await scalar('select public.journal_document_undo($1,$2)',[req(),assetChange.id]);
+    assert.equal((await scalar('select public.journal_document($1)',[a.id]))._asset,null);
+    const changed=structuredClone(payload2);changed.entries[0].digest='6'.repeat(64);
+    const conflict=await scalar('select public.journal_stage($1,$2)',[changed,'c'.repeat(64)]);
+    assert.equal(conflict.diff.find(x=>x.key==='s22.a').status,'conflict');
     const edit=await scalar("select id from journal.items where source_key='s21.crossing'").catch(()=>null);
     assert.equal(edit,null); // direct journal access is denied to the DM role
   } finally { await db.close(); }

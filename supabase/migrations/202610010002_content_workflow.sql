@@ -249,6 +249,9 @@ begin
   (select x from jsonb_array_elements(diff) x where x->>'key'=k) v on true
   where v.x is null or v.x->>'status' not in ('addition','modification'))
  then raise exception 'Conflict' using errcode='40001'; end if;
+ if not publish and exists(select from journal.items i join jsonb_array_elements(diff) x
+  on i.id=nullif(x->>'id','')::uuid where x->>'key'=any(keys) and i.published_at is not null and i.archived_at is null)
+ then raise exception 'Published entries require explicit publication' using errcode='40001'; end if;
  prior:=journal.snapshots();
  -- Roots precede children. Links may point forward to other selected entries.
  for e in select value from jsonb_array_elements(b.payload->'entries')
@@ -271,7 +274,7 @@ begin
    links:=array_append(links,target);
   end loop;
   d:=(d-'parentKey'-'linkKeys') || jsonb_build_object('parentId',parent,'links',to_jsonb(links),
-   'published',publish,'archived',false,'audience',jsonb_build_object('scope',scope,'to',to_jsonb(slugs)));
+   'session',b.payload->'session','published',publish,'archived',false,'audience',jsonb_build_object('scope',scope,'to',to_jsonb(slugs)));
   perform journal.write_document(gen_random_uuid(),item,expected,d,batch,e->>'digest');
  end loop;
  result_data:=jsonb_build_object('keys',to_jsonb(keys),'count',cardinality(keys));
@@ -302,6 +305,91 @@ begin
  'applied',applied_at is not null,'rolledBack',rolled_back_at is not null,'diff',journal.batch_diff(id))
  order by applied_at desc nulls first,id) from journal.batches),'[]');
 end $$;
+-- The legacy audience undo must never partially undo an editor change.
+create or replace function public.journal_submit(req uuid, op text, item uuid, expected bigint,
+ scope text, slugs text[], reverse_id bigint default null) returns bigint
+language plpgsql security definer set search_path='' as $$
+declare ids text[];
+begin
+ if op='undo' and not exists(select from journal.changes where id=reverse_id and action in ('share','reveal'))
+ then raise exception 'Conflict' using errcode='40001'; end if;
+ if slugs is null or exists(select from unnest(slugs) s left join journal.characters c
+ on c.slug=s and c.active where c.id is null) then raise exception 'Invalid audience' using errcode='22023'; end if;
+ select coalesce(array_agg(c.id::text order by c.id),'{}') into ids from journal.characters c
+ where c.slug=any(slugs) and c.active;
+ return public.journal_change(req,op,item,expected,scope,ids,reverse_id);
+end $$;
+create or replace function public.journal_desk() returns jsonb language plpgsql stable security definer
+set search_path='' as $$
+declare result jsonb;
+begin
+ if not journal.is_dm() then raise exception 'Unauthorized' using errcode='42501'; end if;
+ select jsonb_build_object(
+ 'characterIds',coalesce((select jsonb_object_agg(slug,id) from journal.characters where active),'{}'::jsonb),
+ 'items',coalesce((select jsonb_agg(jsonb_build_object(
+   'id',i.id,'title',i.title,'body',i.body,'kind',i.kind,'revision',i.revision,
+   'audience',journal.audience_json(i.audience::text,i.recipients),
+   'published',coalesce(i.published_at<=now() and i.archived_at is null,false),
+   'delivered',coalesce((select jsonb_agg(c.slug order by c.slug) from journal.characters c
+     where c.active and exists(select from journal.visible(c.id) v where v.id=i.id)),'[]'::jsonb),
+   'read',coalesce((select jsonb_agg(c.slug order by c.slug) from journal.characters c
+     join journal.reads r on r.character_id=c.id and r.item_id=i.id and r.revision>=i.revision
+     where c.active and exists(select from journal.visible(c.id) v where v.id=i.id)),'[]'::jsonb)
+ ) order by i.sort_order,i.id) from journal.items i),'[]'::jsonb),
+ 'changes',coalesce((select jsonb_agg(jsonb_build_object(
+   'id',ch.id::text,'itemId',ch.after_data->>'id','title',ch.after_data->>'title',
+   'operation',ch.action,'action',case when ch.action='create' then 'Created'
+      when ch.action='edit' then 'Edited' when ch.action='asset' then 'Attachment replaced'
+      when ch.action='share' then 'Shared with party'
+      when ch.action='undo' then 'Undo'
+      when ch.after_data->>'audience'='dm' then 'Withdrawn' else 'Audience updated' end,
+   'audience',journal.audience_json(ch.after_data->>'audience',
+      array(select x::uuid from jsonb_array_elements_text(ch.after_data->'recipients') x)),
+   'revision',(ch.after_data->>'revision')::bigint,
+   'reversed',exists(select from journal.changes rev where rev.reverses=ch.id)
+ ) order by ch.id desc) from journal.changes ch),'[]'::jsonb)
+ ) into result;
+ return result;
+end $$;
+
+create or replace function journal.projection(who uuid) returns jsonb language sql stable security definer
+set search_path='' as $$
+ with eligible as (select * from journal.visible(who))
+ select coalesce(jsonb_agg(jsonb_build_object(
+ 'id',i.id,'parentId',i.parent_id,'kind',i.kind,'title',i.title,'body',i.body,
+ 'aliases',i.aliases,'session',i.session_no,'revision',i.revision,
+ 'unread',coalesce(r.revision,0)<i.revision,'assetAlt',a.alt_text,'hasFile',a.item_id is not null,'fileType',a.mime,
+ 'canShare',i.shareable and i.audience='selected' and exists
+ (select from eligible p where p.id=i.parent_id and p.audience='party'),
+ 'links',array(select l.target from journal.links l join eligible t on t.id=l.target
+ where l.origin=i.id order by l.target))
+ order by i.session_no desc nulls last,i.sort_order,i.id),'[]'::jsonb)
+ from eligible i left join journal.assets a on a.item_id=i.id
+ left join journal.reads r on r.item_id=i.id and r.character_id=who
+$$;
+-- The editor receives private metadata only after the same MFA check as the desk.
+create function public.journal_catalog() returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare result jsonb;
+begin
+ if not journal.is_dm() then raise exception 'Unauthorized' using errcode='42501'; end if;
+ select jsonb_build_object(
+ 'items',coalesce((select jsonb_agg(jsonb_build_object(
+  'id',i.id,'revision',i.revision,'sourceKey',i.source_key,
+  'hasAsset',a.item_id is not null,'assetAlt',a.alt_text,
+  'doc',jsonb_build_object('parentId',i.parent_id,'kind',i.kind,'title',i.title,'body',i.body,
+   'aliases',i.aliases,'session',i.session_no,'links',coalesce((select jsonb_agg(l.target order by l.target)
+    from journal.links l where l.origin=i.id),'[]'),
+   'audience',journal.audience_json(i.audience::text,i.recipients),
+   'published',i.published_at is not null,'archived',i.archived_at is not null,
+   'shareable',i.shareable,'citation',coalesce(s.citation,''),'note',coalesce(s.dm_note,''))
+  ) order by i.title,i.id) from journal.items i left join journal.sources s on s.item_id=i.id
+   left join journal.assets a on a.item_id=i.id),'[]'),
+ 'operations',coalesce((select jsonb_object_agg(id::text,action) from journal.changes),'{}')
+ ) into result;
+ return result;
+end $$;
+revoke all on function public.journal_catalog() from public,anon,authenticated;
+grant execute on function public.journal_catalog() to authenticated;
 revoke all on all functions in schema journal from public,anon,authenticated;
 -- Existing policy helpers remain available.
 grant execute on function journal.me(),journal.is_dm() to authenticated;

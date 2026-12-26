@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "session": 1,
+  "entries": [
+    {
+      "sourceKey": "session-01.example-thread",
+      "kind": "thread",
+      "title": "Replace with a shared event",
+      "body": "Replace with a brief account safe for the intended audience.",
+      "aliases": [],
+      "linkKeys": [],
+      "citation": "",
+      "note": "",
+      "shareable": false
+    },
+    {
+      "sourceKey": "session-01.example-observation",
+      "parentKey": "session-01.example-thread",
+      "kind": "fact",
+      "title": "Replace with an observation title",
+      "body": "Replace with what the character learned.",
+      "aliases": [],
+      "linkKeys": [],
+      "citation": "",
+      "note": "",
+      "shareable": false
+    }
+  ]
+}

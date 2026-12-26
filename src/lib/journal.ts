@@ -3,16 +3,16 @@ export type Character = (typeof characters)[number];
 export const names: Record<Character, string> = {
   leafland: "Leafland", grug: "Grug", galador: "Galador", balasar: "Balasar",
 };
-export type Kind = "thread" | "fact" | "creature" | "person" | "place" | "map" | "marker" | "memory" | "chapter" | "session" | "faction";
+export type Kind = "thread" | "fact" | "creature" | "person" | "place" | "map" | "marker" | "memory" | "chapter" | "session" | "faction" | "handout";
 export type Entry = {
   id: string; parentId: string | null; kind: Kind; title: string; body: string;
   aliases: string[]; session: number | null; links: string[]; revision: number;
-  unread: boolean; canShare: boolean; assetAlt: string | null; hasFile?: boolean;
+  unread: boolean; canShare: boolean; assetAlt: string | null; hasFile?: boolean; fileType?: string | null;
 };
 export type Feed = { characterId?: string; expiresAt?: string; character: Character; name: string; version: number; entries: Entry[] };
 export type Audience = { scope: "dm" | "selected" | "party"; to: Character[] };
 export type DeskItem = { id: string; title: string; body: string; kind: Kind; revision: number; audience: Audience; published: boolean; delivered: Character[]; read: Character[] };
-export type Change = { id: string; itemId: string; title: string; action: string; audience: Audience; revision: number; reversed: boolean };
+export type Change = { operation?: string; id: string; itemId: string; title: string; action: string; audience: Audience; revision: number; reversed: boolean };
 export type Desk = { characterIds?: Record<Character,string>; items: DeskItem[]; changes: Change[] };
 export interface JournalRepository {
   getFeed(viewer: Character): Feed;
