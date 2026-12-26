@@ -43,6 +43,16 @@ function browser() {
   };
 }
 async function subscribe(c,characterId) {
+  const {data:{session}}=await c.auth.getSession();
+  if(!session) throw Error('Player session missing before subscription');
+  await c.realtime.setAuth(session.access_token);
+  async function version() {
+    const {data,error}=await c.from('journal_ticks').select('character_id,version');
+    if(error || data.length!==1 || data[0].character_id!==characterId)
+      throw Error('Player cannot read exactly their own update counter');
+    return Number(data[0].version);
+  }
+  const before=await version();
   let receive;
   const events=[];
   const channel=c.channel('test-tick-'+randomUUID()).on('postgres_changes',{
@@ -56,10 +66,24 @@ async function subscribe(c,characterId) {
       else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'){clearTimeout(timer);reject(Error('Realtime unavailable'));}
     });
   });
-  return {events,wait:()=>events.length?Promise.resolve():new Promise((resolve,reject)=>{
-    const timer=setTimeout(()=>reject(Error('Realtime tick timed out')),15000);
+  // Verify the server has registered the authenticated subscription before mutating.
+  for(let i=0;i<50;i++) {
+    const active=await db.query(`select exists(select 1 from realtime.subscription
+      where entity='public.journal_ticks'::regclass and claims->>'sub'=$1) as ready`,[session.user.id]);
+    if(active.rows[0].ready) break;
+    if(i===49) throw Error('Authenticated tick subscription was not registered');
+    await new Promise(resolve=>setTimeout(resolve,100));
+  }
+  return {events,wait:async label=>{
+    const after=await version();
+    assert.ok(after>before,label+' failed to advance the player counter');
+    console.log(label+' committed and visible to player');
+    if(!events.length) await new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>reject(Error(label+' Realtime tick timed out')),30000);
     receive=()=>{clearTimeout(timer);resolve();};
-  }),close:()=>c.removeChannel(channel)};
+    });
+    assert.ok(events.some(e=>Number(e.new.version)===after));
+  },close:()=>c.removeChannel(channel)};
 }
 let pinsOwned=false;
 const subscriptions=[];
@@ -134,7 +158,7 @@ try {
   const req=randomUUID();
   const change=await call(dm,'journal_submit',{req,op:'reveal',item:root,expected:1,scope:'selected',slugs:['leafland']});
   assert.equal(await call(dm,'journal_submit',{req,op:'reveal',item:root,expected:1,scope:'selected',slugs:['leafland']}),change);
-  await tick.wait();
+  await tick.wait('Reveal');
   assert.ok(tick.events.every(e=>e.new.character_id===char.leafland));
   await tick.close();
   // Reconnection must recover the current version from an authorized read.
@@ -156,7 +180,7 @@ try {
   assert.ok(!(await call(b.c,'journal_state')).entries.some(e=>e.id===child));
   assert.equal((await call(dm,'journal_preview',{slug:'leafland'})).character,'leafland');
   await call(dm,'journal_submit',{req:randomUUID(),op:'undo',item:null,expected:null,scope:null,slugs:[],reverse_id:change});
-  await again.wait();
+  await again.wait('Undo after reconnect');
   await again.close();
   assert.equal((await http('items/'+root+'/file')).status,404);
   assert.equal((await http('items/'+root+'/file',undefined,{Range:'bytes=0-7'})).status,404);
