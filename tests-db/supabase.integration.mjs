@@ -77,12 +77,11 @@ async function subscribe(c,characterId) {
   return {events,wait:async label=>{
     const after=await version();
     assert.ok(after>before,label+' failed to advance the player counter');
+    const deadline=Date.now()+30000;
+    while(!events.some(e=>Number(e.new.version)===after) && Date.now()<deadline)
+      await new Promise(resolve=>setTimeout(resolve,25));
+    assert.ok(events.some(e=>Number(e.new.version)===after),label+' Realtime tick timed out');
     console.log(label+' committed and visible to player');
-    if(!events.length) await new Promise((resolve,reject)=>{
-    const timer=setTimeout(()=>reject(Error(label+' Realtime tick timed out')),30000);
-    receive=()=>{clearTimeout(timer);resolve();};
-    });
-    assert.ok(events.some(e=>Number(e.new.version)===after));
   },close:()=>c.removeChannel(channel)};
 }
 let pinsOwned=false;
@@ -195,7 +194,8 @@ try {
     await awaitTickAfter(withdrawal);
     assert.ok(!(await (await http('journal')).json()).entries.some(e=>e.id===benchmark),'Withdrawn item remains visible');
   }
-  console.log('Ten reveal-to-visible trials (ms): '+timings.join(', ')+'; median '+timings.slice().sort((a,b)=>a-b)[5]);
+  const sorted=timings.slice().sort((a,b)=>a-b);
+  console.log('Ten reveal-to-visible trials (ms): '+timings.join(', ')+'; median '+((sorted[4]+sorted[5])/2));
 
   assert.equal((await call(a.c,'journal_file',{item:root})).key,object);
   await denied(b.c,'journal_file',{item:root});
