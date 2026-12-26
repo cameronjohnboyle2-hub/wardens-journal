@@ -22,3 +22,21 @@ Keep controls as text and inline SVG. No fake handwriting for paragraphs. Suppor
 The DM’s Warden Figurines folder is the likeness reference for future character art. These images are not bundled. Start with initials and restrained line art where individual assets are missing. Keep meaningful alt text within the same authorization boundary as the image. Never copy story text out of the comparison as verified facts.
 
 Loading uses quiet blank lines. Empty sections say what belongs there without naming hidden items. On connection loss show “Reconnecting” plus Retry. Keep the current authorized view only in memory until expiry, switch or logout. Collapse revoked detail to “This entry is unavailable.” Recheck on focus. No persistent offline cache of campaign content. Test the longest names and a missing portrait before adding decorative textures.
+
+## Release screens
+
+The following captures use development fixtures. The player screens use the local demo adapter. The desktop DM screens use isolated UI test responses. The live Supabase browser suite also captures screens in the [verification artifact](https://github.com/cameronjohnboyle2-hub/wardens-journal/actions/workflows/journal.yml).
+
+| Home | Threads | World |
+| --- | --- | --- |
+| [Home](screenshots/release/player-home.png) | [Threads](screenshots/release/player-threads.png) | [World](screenshots/release/player-world.png) |
+
+| Journal | Library | Media viewer |
+| --- | --- | --- |
+| [Journal](screenshots/release/player-journal.png) | [Library](screenshots/release/player-library.png) | [Zoom](screenshots/release/player-media.png) |
+
+| Live desk | Entry editor | Import review |
+| --- | --- | --- |
+| [Live desk](screenshots/release/dm-live.png) | [Editor](screenshots/release/dm-editor.png) | [Imports](screenshots/release/dm-imports.png) |
+
+Regenerate the local captures with `JOURNAL_RELEASE_SCREENSHOTS=docs/screenshots/release npm run test:e2e` after installing Playwright Chromium. The live suite uploads separate synthetic screenshots from the disposable backend.

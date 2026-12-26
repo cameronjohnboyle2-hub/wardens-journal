@@ -31,6 +31,8 @@ export function DmDesk() {
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<Character>("leafland");
   const [feed, setFeed] = useState<Feed | null>(null);
+  const [previewNonce,setPreviewNonce]=useState(0);
+  const [studioDirty,setStudioDirty]=useState(false);
   const [path, setPath] = useState("/");
   const [trail, setTrail] = useState<string[]>([]);
   const [query, setQuery] = useState("");
@@ -83,7 +85,7 @@ export function DmDesk() {
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, [active, busy, preview, confirm, backend]);
+  }, [active, busy, preview, confirm, backend, previewNonce]);
   async function open() {
     setBusy(true); setError("");
     try { await api("unlock",{role:"dm"}); await load(); setActive(true); }
@@ -128,9 +130,9 @@ export function DmDesk() {
     {error && <p className="desk-error" role="alert">{error}</p>}
     {backend==="supabase" && <nav className="desk-nav" aria-label="DM workspace">
       {([["live","Live desk"],["entries","Entries"],["imports","Imports"]] as const).map(([key,label])=>
-        <button key={key} aria-current={view===key?"page":undefined} onClick={()=>setView(key)}>{label}</button>)}
+        <button key={key} aria-current={view===key?"page":undefined} onClick={()=>{if(key===view)return;if(studioDirty&&!window.confirm("Discard unsaved changes?"))return;setStudioDirty(false);setView(key);}}>{label}</button>)}
     </nav>}
-    {view!=="live" && backend==="supabase" ? <ContentStudio mode={view} onChanged={()=>{void load().catch(()=>setStale(true));setFeed(null);}}/> :
+    {view!=="live" && backend==="supabase" ? <ContentStudio mode={view} onDirtyChange={setStudioDirty} onChanged={()=>{void load().catch(()=>setStale(true));setFeed(null);setPreviewNonce(n=>n+1);}}/> :
     <div className="desk-grid"><div className="desk-controls">
       <section><h2>Reveal or withdraw</h2>
         <label htmlFor="desk-item">Entry</label>
@@ -176,7 +178,7 @@ export function DmDesk() {
             if(["create","edit","asset"].includes(c.operation??"")) {
               setBusy(true);setError("");
               void api("dm/documents/undo",{changeId:c.id,requestId:crypto.randomUUID()})
-                .then(()=>load()).then(()=>setFeed(null)).catch(e=>setError(e.message)).finally(()=>setBusy(false));
+                .then(()=>load()).then(()=>{setFeed(null);setPreviewNonce(n=>n+1);}).catch(e=>setError(e.message)).finally(()=>setBusy(false));
             } else void change({action:"undo",changeId:c.id});
           }}>Undo change</button>}
           {c.reversed && <small>Undone</small>}

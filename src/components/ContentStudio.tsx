@@ -19,10 +19,10 @@ function AudienceFields({value,onChange,disabled=false}:{value:Audience;onChange
 function audienceLabel(a:Audience) {
   return a.scope==="dm"?"DM only":a.scope==="party"?"Entire party":a.to.map(c=>names[c]).join(", ")||"No recipients";
 }
-export function ContentStudio({mode,onChanged}:{mode:"entries"|"imports";onChanged:()=>void}) {
-  return mode==="entries"?<EntryEditor onChanged={onChanged}/>:<ImportStudio onChanged={onChanged}/>;
+export function ContentStudio({mode,onChanged,onDirtyChange}:{mode:"entries"|"imports";onChanged:()=>void;onDirtyChange:(dirty:boolean)=>void}) {
+  return mode==="entries"?<EntryEditor onChanged={onChanged} onDirtyChange={onDirtyChange}/>:<ImportStudio onChanged={onChanged}/>;
 }
-function EntryEditor({onChanged}:{onChanged:()=>void}) {
+function EntryEditor({onChanged,onDirtyChange}:{onChanged:()=>void;onDirtyChange:(dirty:boolean)=>void}) {
   const [catalog,setCatalog]=useState<Catalog|null>(null);
   const [selected,setSelected]=useState<string|null>(null);
   const [doc,setDoc]=useState<ContentDocument>(blankDocument);
@@ -35,6 +35,7 @@ function EntryEditor({onChanged}:{onChanged:()=>void}) {
   const [file,setFile]=useState<File|null>(null);
   const [alt,setAlt]=useState("");
   const [dirty,setDirty]=useState(false);
+  useEffect(()=>{onDirtyChange(dirty);},[dirty,onDirtyChange]);
   const pending=useRef<{body:string;id:string}|null>(null);
   const load=useCallback(async()=>{
     const next=await api<Catalog>("dm/catalog");setCatalog(next);return next;
@@ -122,7 +123,7 @@ function EntryEditor({onChanged}:{onChanged:()=>void}) {
         }}}>Reload entry</button>}
       </form>
       {selected && <section className="asset-form"><h3>Private attachment</h3>
-        <p>{item?.hasAsset?"Current attachment · "+item.assetAlt:"No attachment yet."} PNG, JPEG, WebP or PDF, up to 10 MB.</p>
+        <p>{item?.hasAsset?"Current attachment · "+item.assetAlt:"No attachment yet."} PNG, JPEG, WebP or PDF, up to 4 MiB.</p>
         <label>File<input type="file" accept="image/png,image/jpeg,image/webp,application/pdf" onChange={e=>setFile(e.target.files?.[0]??null)}/></label>
         <label>Alternative text<input maxLength={500} value={alt} onChange={e=>setAlt(e.target.value)}/></label>
         <button disabled={busy||dirty||!file||!alt.trim()} onClick={()=>{if(window.confirm("Replace the private attachment for this entry?"))void upload();}}>Upload attachment</button>

@@ -17,6 +17,26 @@ function uuid(v:unknown):string {
 }
 function rev(v:unknown) { return typeof v==="number" && Number.isSafeInteger(v) && v>0 ? v : bad(); }
 function slug(v:unknown) { return typeof v==="string" && (characters as readonly string[]).includes(v) ? v : bad(); }
+// Bound streamed JSON before parsing, including requests without Content-Length.
+async function readJson(req:NextRequest):Promise<unknown> {
+  const limit=2_100_000;
+  const advertised=req.headers.get("content-length");
+  if(advertised && (!/^\d+$/.test(advertised) || Number(advertised)>limit))
+    throw new JournalError(413,"Request exceeds the JSON size limit.");
+  const reader=req.body?.getReader();
+  if(!reader) return bad();
+  const chunks:Uint8Array[]=[];let size=0;
+  try {
+    while(true) {
+      const {done,value}=await reader.read();
+      if(done) break;
+      size+=value.byteLength;
+      if(size>limit) {await reader.cancel();throw new JournalError(413,"Request exceeds the JSON size limit.");}
+      chunks.push(value);
+    }
+    try {return JSON.parse(Buffer.concat(chunks).toString("utf8"));} catch {return bad();}
+  } finally {reader.releaseLock();}
+}
 function cookieOptions() {
   return {httpOnly:true,sameSite:"strict" as const,secure:process.env.JOURNAL_ORIGIN?.startsWith("https://") ?? true,path:"/",maxAge:300};
 }
@@ -25,7 +45,7 @@ export async function supabaseHandle(req:NextRequest, params:{path:string[]}, wr
   try {
     if(write) checkOrigin(req);
     const upload=write && params.path.length===3 && params.path[0]==="dm" && params.path[1]==="assets";
-    const body:Record<string,unknown>=write && !upload ? await req.json().catch(bad) : {};
+    const body=(write && !upload ? await readJson(req) : {}) as Record<string,unknown>;
     if(!body || typeof body!=="object" || Array.isArray(body)) bad();
     const path=params.path, route=path.join("/");
     const finish=(data:unknown)=>apply(json(data));

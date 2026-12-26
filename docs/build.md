@@ -172,3 +172,29 @@ The optional `tests-db/supabase.integration.mjs` requires a fresh disposable loc
 - All 14 Playwright demo scenarios passed using a locally installed Chromium from `@sparticuz/chromium`. These cover the demo adapter only.
 - Supabase CLI 3.8.0 ran through `npx --yes supabase`. `supabase start` failed because Docker and Podman are unavailable in this execution environment. No local database reset or live integration run was performed.
 - Live Auth/MFA, HTTP PIN rotation, Storage streaming and ranges, and Realtime delivery remain pending on a machine with Docker Desktop. Run the disposable local setup and integration checks above before marking Milestone 2 complete.
+
+## Milestones 3 and 4
+
+The content studio adds revision-aware entry editing, private metadata, per-fact audiences, archive and restore, reviewed imports, private attachments and rollback. The player experience includes authenticated media viewing and connection recovery. The installable shell caches only its public offline page and icons. See [imports](imports.md) and the [release checklist](release.md).
+
+### Disposable local setup
+
+Use Docker, the Supabase CLI and the Node version in `.nvmrc`. From a fresh local checkout, run `supabase start`. Apply migrations to the disposable local stack with `supabase db reset --local`. Never reset a hosted database. Set `LOCAL_DATABASE_URL` to the loopback database URL reported by the CLI, run `psql "$LOCAL_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f db/smoke.sql`, then run `node scripts/seed-local.mjs` once on the fresh database.
+
+Copy `.env.example` to `.env.local` and enter the local URL, publishable key and server-only service key. Generate three independent random server secrets. Create and verify a local DM Auth account, then insert its UUID into `journal.dms` as the local database owner. Run `npm run dev`, sign in at `/dm`, complete MFA and set character PINs. Use separate browser profiles for different characters or devices. The [release checklist](release.md) covers production configuration and recovery.
+
+### Verification
+
+```sh
+npm ci
+npm run lint
+npm run typecheck
+npm test
+npx playwright install --with-deps chromium
+npm run test:e2e
+npm run build
+```
+
+The GitHub Actions workflow also starts a disposable Supabase stack, runs SQL smoke and live integration tests, and runs `npm run test:live` against the app. Its script in `.github/workflows/journal.yml` documents the required loopback-only environment. The live tests create synthetic accounts and modify local data. Never run them against a hosted project. Use a fresh local stack for each run and discard it afterward.
+
+For a fictional multi-session import, apply [session 21](../public/examples/copper-crossing.json), [session 22](../public/examples/copper-crossing-session-22.json) and [session 23](../public/examples/copper-crossing-session-23.json) in order. Review the differences and recipients for each batch. Download the [template](../public/examples/import-template.json) from the repository or the DM desk.

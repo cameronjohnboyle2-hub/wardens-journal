@@ -19,11 +19,11 @@ export async function stageImport(client:SupabaseClient, value:unknown) {
 export function validatedDocument(value:unknown) {return validated(parseDocument,value);}
 export async function uploadAsset(req:NextRequest,client:SupabaseClient,id:string,revision:number) {
   const length=Number(req.headers.get("content-length"));
-  if(!Number.isSafeInteger(length) || length<=0 || length>10*1024*1024+65536)
-    throw new JournalError(413,"Attachment exceeds the 10 MB limit.");
+  if(!Number.isSafeInteger(length) || length<=0 || length>4*1024*1024+65536)
+    throw new JournalError(413,"Attachment exceeds the 4 MiB limit.");
   const form=await req.formData();
   const file=form.get("file"), alt=form.get("alt");
-  if(!(file instanceof File) || file.size>10*1024*1024 || typeof alt!=="string" || !alt.trim() || alt.length>500)
+  if(!(file instanceof File) || file.size>4*1024*1024 || typeof alt!=="string" || !alt.trim() || alt.length>500)
     throw new JournalError(400,"Choose a file and descriptive alternative text.");
   let bytes=Buffer.from(await file.arrayBuffer());
   const mime=file.type;
@@ -40,7 +40,7 @@ export async function uploadAsset(req:NextRequest,client:SupabaseClient,id:strin
       /\/(JavaScript|JS|Launch|EmbeddedFile|OpenAction|AA)\b/i.test(bytes.toString("latin1")))
       throw new JournalError(400,"Use a reviewed PDF without active content.");
   } else throw new JournalError(400,"Use PNG, JPEG, WebP or PDF.");
-  if(bytes.length>10*1024*1024) throw new JournalError(413,"Processed image exceeds 10 MB.");
+  if(bytes.length>4*1024*1024) throw new JournalError(413,"Processed image exceeds 4 MiB.");
   const key=id+"/"+randomUUID(), storage=admin().storage.from("journal-private");
   const {error}=await storage.upload(key,bytes,{contentType:mime,upsert:false,cacheControl:"0"});
   if(error) throw new JournalError(503,"Attachment upload failed.");
