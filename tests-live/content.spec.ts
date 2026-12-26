@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import pg from "pg";
+import sharp from "sharp";
 
 const origin=process.env.JOURNAL_ORIGIN??"";
 const url=process.env.NEXT_PUBLIC_SUPABASE_URL??"";
@@ -43,7 +44,10 @@ async function player(page:Page,name:string) {
   expect(response.status(),"Synthetic player unlock").toBe(200);
   await expect(page.getByRole("heading",{name:name+"’s Journal"})).toBeVisible();
 }
-async function shot(page:Page,name:string) {await page.screenshot({path:out+"/"+name+".png"});}
+async function shot(page:Page,name:string,fullPage=false) {
+  await page.evaluate(()=>window.scrollTo(0,0));
+  await page.screenshot({path:out+"/"+name+".png",fullPage});
+}
 test.beforeAll(async()=>{
   await db.connect();
   // The preceding integration suite deliberately exhausts the network throttle.
@@ -105,16 +109,19 @@ test("DM authoring, reviewed import, player isolation and private media on Supab
     await d.getByRole("button",{name:"Confirm save"}).click();
     console.log("Waiting for document save.");
     await expect(d.getByText("Entry saved.")).toBeVisible();
-    await shot(d,"dm-editor");
+    await shot(d,"dm-editor",true);
     const catalog=await (await dm.request.get("/api/dm/catalog")).json();
     const entry=catalog.items.find((i:{doc:{title:string}})=>i.doc.title==="Synthetic private letter");
     expect(entry).toBeTruthy();
     await a.goto("/entry/"+entry.id);await expect(a.getByRole("heading",{name:"Synthetic private letter"})).toBeVisible();
     await a2.goto("/entry/"+entry.id);await expect(a2.getByRole("heading",{name:"Synthetic private letter"})).toBeVisible();
     await b.goto("/entry/"+entry.id);await expect(b.getByText("This entry is unavailable.")).toBeVisible();
+    const invalid=await dm.request.post("/api/dm/assets/"+entry.id,{headers:{Origin:origin,"x-journal-revision":String(entry.revision)},
+      multipart:{alt:"Synthetic invalid image",file:{name:"invalid.png",mimeType:"image/png",buffer:Buffer.from("invalid")}}});
+    expect(invalid.status()).toBe(400);
     await d.getByLabel("Alternative text").fill("Synthetic copper seal");
     await d.getByLabel("File",{exact:true}).setInputFiles({name:"seal.png",mimeType:"image/png",
-      buffer:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/a1sAAAAASUVORK5CYII=","base64")});
+      buffer:await sharp({create:{width:32,height:32,channels:3,background:"#b87333"}}).png().toBuffer()});
     d.once("dialog",dialog=>dialog.accept());
     await d.getByRole("button",{name:"Upload attachment"}).click();
     await expect(d.getByText("Private attachment saved.")).toBeVisible();
@@ -122,17 +129,18 @@ test("DM authoring, reviewed import, player isolation and private media on Supab
     expect((await two.request.get("/api/items/"+entry.id+"/file")).status()).toBe(404);
     await a.reload();await a.getByRole("button",{name:"View fullscreen"}).click();
     await expect(a.getByRole("dialog")).toBeVisible();await a.getByRole("button",{name:"Zoom in"}).click();
+    await shot(a,"player-media");
     await a.getByRole("button",{name:"Close"}).click();
     const stale=await dm.request.post("/api/dm/documents",{headers:{Origin:origin},data:{
       requestId:randomUUID(),id:entry.id,revision:entry.revision,doc:entry.doc}});
     expect(stale.status()).toBe(409);
     await d.getByRole("button",{name:"Imports",exact:true}).click();
     await expect(d.getByRole("heading",{name:"Reviewed imports"})).toBeVisible();
-    await shot(d,"dm-imports");
     const example=await (await dm.request.get("/examples/copper-crossing.json")).text();
     await d.getByLabel("Batch JSON").fill(example);
     await d.getByRole("button",{name:"Validate and stage"}).click();
     await expect(d.getByRole("heading",{name:"Review differences"})).toBeVisible();
+    await shot(d,"dm-imports",true);
     await d.getByRole("checkbox").first().check();
     // Select the full synthetic batch, including linked entries.
     for(const checkbox of await d.locator(".diff-list input[type=checkbox]").all()) await checkbox.check();
