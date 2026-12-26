@@ -37,12 +37,18 @@ async function player(page:Page,name:string) {
   await page.goto("/");
   await page.getByRole("button",{name:new RegExp(name)}).click();
   await page.getByLabel(name+" PIN").fill(pin);
+  const responsePromise=page.waitForResponse(r=>r.url().endsWith("/api/unlock") && r.request().method()==="POST");
   await page.getByRole("button",{name:"Open journal"}).click();
+  const response=await responsePromise;
+  expect(response.status(),"Synthetic player unlock").toBe(200);
   await expect(page.getByRole("heading",{name:name+"’s Journal"})).toBeVisible();
 }
 async function shot(page:Page,name:string) {await page.screenshot({path:out+"/"+name+".png"});}
 test.beforeAll(async()=>{
   await db.connect();
+  // The preceding integration suite deliberately exhausts the network throttle.
+  // This suite is restricted to the disposable loopback database above.
+  await db.query("delete from journal.throttle");
   const created=await admin.auth.admin.createUser({email,password,email_confirm:true});
   if(created.error) throw Error("Could not create synthetic DM.");
   userId=created.data.user.id;
