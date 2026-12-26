@@ -30,13 +30,14 @@ Kinds are `thread`, `person`, `creature`, `place`, `faction`, `session`, `fact`,
 
 ## Review and publish
 
-1. Open the DM desk, choose Imports, and paste JSON or load a file. Validate and stage it privately.
-2. Review additions, modifications, duplicates and conflicts. Duplicates need no action. A conflict indicates that the journal changed after staging or since the last import. Compare the versions, keep the current entry, or explicitly refresh the proposal and review it again.
-3. Select only the additions and modifications you approve. Choose whether to keep them as DM drafts or publish to the selected characters or party. Check each child’s audience and parent access. Existing published entries require explicit publication when modified through import.
-4. Review the action and confirm. All selected changes commit together. A failed dependency or conflict leaves that selection unapplied. Other applications remain intact.
-5. Preview each character in the live desk. Use batch history to roll back an applied batch if needed. Rollback refuses when a later edit conflicts. It preserves the audit record and archives newly created entries.
+1. Open the DM desk, choose Imports, and paste JSON or load a file. Validate and stage it privately. Reopening the same normalized batch preserves its original review snapshots.
+2. Search and filter the entry list. Open an entry to compare its current and proposed values, including private notes and citations. A published entry carries a warning. Duplicates need no action.
+3. For a conflict, compare the versions. Keep the current entry to skip the proposal, or refresh the proposal against the current version and review it again. A refresh never publishes anything.
+4. Select approved entries. Each entry retains its existing audience and publication state unless you change them. New entries start as private drafts. Assign audiences separately to individual facts and explicitly allow any expansion of an existing audience. Include missing dependencies as drafts when appropriate, or select and publish them separately. Parent visibility must permit the child’s audience.
+5. Choose **Review import** to inspect the counts, newly visible entries per character, dependencies and parent changes. Confirm the selection. A changed selection or revision requires a new review. All selected changes commit together.
+6. Close and reopen the batch to continue. Pending entries remain available. Roll back an individual application or all remaining applications from batch history. Rollback refuses to overwrite later edits and preserves the audit trail.
 
-Reimporting the same normalized batch reuses its record. Omitted entries are never deleted. A batch remains open for incremental review. Apply a subset, reopen it, and continue with pending entries. Each application can be rolled back independently, or all remaining applications can be rolled back together. Rollback refuses to overwrite later edits. Refreshing a conflict creates a new comparison that must be reviewed and confirmed. Keeping the current entry skips the proposal. Attach reviewed files separately in Entries.
+Reimporting the same normalized batch reuses its record. Omitted entries are never deleted. Attach reviewed files separately in Entries. An application request can be retried safely with the same request ID.
 
 ## Instructions for an AI preparation agent
 

@@ -17,7 +17,7 @@ export type ImportEntry = {
 };
 export type ImportBatch = { version: 1; session: Exclude<SessionValue,null>; entries: ImportEntry[] };
 export type BatchReview = {
-  id: string; applied: boolean; rolledBack: boolean; restageRequired?: boolean;
+  id: string; session?:SessionValue; applied: boolean; rolledBack: boolean; restageRequired?: boolean;
   status?: "staged"|"partially_applied"|"completed"|"partially_rolled_back"|"rolled_back";
   applications?: {id:string; keys:string[]; at:string; rolledBack:boolean}[];
   diff: { key: string; title: string; id: string | null; revision: number | null;
@@ -109,3 +109,15 @@ export function parseImport(value:unknown):ImportBatch {
     throw Error("Only one level of child entries is supported: "+e.sourceKey);
   return {version:1,session,entries:entries.sort((a,b)=>a.sourceKey.localeCompare(b.sourceKey))};
 }
+
+export type ReviewDocument = {
+  sourceKey:string; parentKey:string|null; kind:Kind; title:string; body:string; aliases:string[]; linkKeys:string[];
+  session:SessionValue; audience:Audience; published:boolean; archived:boolean; shareable:boolean; citation:string; note:string;
+};
+export type ReviewDetail = {key:string; current:ReviewDocument|null; proposed:ReviewDocument; revision:number|null; dependencies:string[]};
+export type ImportPlan = {
+  new:number; modified:number; published:number; drafts:number; conflicts:number; token:string;
+  newlyVisible:Partial<Record<import("./journal").Character,{key:string;title:string}[]>>;
+  characterNames:Record<import("./journal").Character,string>;
+  dependencies:{key:string;missing:string}[]; parentChanges:{key:string;parent:string}[];
+};

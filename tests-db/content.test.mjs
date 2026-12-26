@@ -41,8 +41,8 @@ test('reviewed content writes, conflicts, imports and rollback are atomic and DM
     const batch=await stage();
     assert.deepEqual(batch.diff.map(x=>x.status),['pending','pending','pending']);
     assert.equal((await stage()).id,batch.id);
-    assert.deepEqual((await scalar("select public.journal_batch_apply($1,array['unknown'],true,'party',array[]::text[])",[batch.id])).conflicts,['unknown']);
-    await scalar("select public.journal_batch_apply($1,array['s21.crossing','s21.keeper','s21.fact'],true,'party',array[]::text[])",[batch.id]);
+    assert.deepEqual((await scalar("select public.test_batch_apply($1,array['unknown'],true,'party',array[]::text[])",[batch.id])).conflicts,['unknown']);
+    await scalar("select public.test_batch_apply($1,array['s21.crossing','s21.keeper','s21.fact'],true,'party',array[]::text[])",[batch.id]);
     assert.ok((await scalar('select public.journal_stage($1,$2)',[payload,'a'.repeat(64)])).diff.every(x=>x.status==='applied'));
     await scalar('select public.journal_batch_rollback($1)',[batch.id]);
     assert.equal((await scalar('select public.journal_stage($1,$2)',[payload,'a'.repeat(64)])).rolledBack,true);
@@ -53,7 +53,7 @@ test('reviewed content writes, conflicts, imports and rollback are atomic and DM
       {doc:{sourceKey:'s22.b',kind:'person',title:'B',body:'Second',aliases:[],linkKeys:[]},digest:'5'.repeat(64)}
     ]};
     const b2=await scalar('select public.journal_stage($1,$2)',[payload2,'b'.repeat(64)]);
-    await scalar("select public.journal_batch_apply($1,array['s22.a','s22.b'],false,'dm',array[]::text[])",[b2.id]);
+    await scalar("select public.test_batch_apply($1,array['s22.a','s22.b'],false,'dm',array[]::text[])",[b2.id]);
     const cat=await scalar('select public.journal_catalog()');
     const a=cat.items.find(x=>x.sourceKey==='s22.a');
     await scalar('select public.journal_save($1,$2,$3,$4)',[req(),a.id,a.revision,{...a.doc,title:'Manual edit'}]);
@@ -90,7 +90,7 @@ test('reviewed content writes, conflicts, imports and rollback are atomic and DM
       const staged=await scalar('select public.journal_stage($1,$2)',[payload,hash(payload)]);
       assert.ok(staged.diff.every(x=>x.status==='pending'));
       const keys=batch.entries.map(e=>e.sourceKey);
-      await scalar("select public.journal_batch_apply($1,$2,true,'party',array[]::text[])",[staged.id,keys]);
+      await scalar("select public.test_batch_apply($1,$2,true,'party',array[]::text[])",[staged.id,keys]);
       applied.push(staged.id);
       const repeated=await scalar('select public.journal_stage($1,$2)',[payload,hash(payload)]);
       assert.ok(repeated.diff.every(x=>x.status==='applied'));
@@ -107,7 +107,7 @@ test('staged revisions reject competing and manual writes atomically',async()=>{
   const stage=async(label,entries)=>q('select public.journal_stage($1,$2)',[
     {version:1,session:7,entries:entries.map(([sourceKey,title])=>({doc:{sourceKey,kind:'thread',title,linkKeys:[]},digest:(title[0].charCodeAt(0).toString(16)).padStart(64,'0')}))},
     label.repeat(64)]);
-  const apply=async(id,keys)=>q("select public.journal_batch_apply($1,$2,false,'dm',array[]::text[])",[id,keys]);
+  const apply=async(id,keys)=>q("select public.test_batch_apply($1,$2,false,'dm',array[]::text[])",[id,keys]);
   try {
     await db.query('insert into auth.users values($1,false,now())',[dm]);
     await db.query('insert into journal.dms values($1)',[dm]);
@@ -190,7 +190,7 @@ test('partial imports retain pending entries, retry safely and roll back atomica
   const entries=Array.from({length:30},(_,i)=>({doc:{sourceKey:'s30.e'+String(i).padStart(2,'0'),
     kind:'thread',title:'Entry '+i,body:'Synthetic',aliases:[],linkKeys:[]},digest:hash(i)}));
   const payload={version:1,session:30,entries};
-  const apply=(id,request,keys)=>q('select public.journal_import_apply($1,$2,$3)',[id,request,keys.map(key=>({key}))]);
+  const apply=(id,request,keys)=>q('select public.test_import_apply($1,$2,$3)',[id,request,keys.map(key=>({key}))]);
   try {
     await db.exec(fixtureSql());
     await db.query('insert into auth.users values($1,false,now())',[dm]);
@@ -246,5 +246,41 @@ test('session parts survive publication, ordering and undo',async()=>{
     await identity(db,'authenticated',player);
     const state=await q('select public.journal_state()');
     assert.deepEqual(state.entries.filter(e=>ids.includes(e.id)).map(e=>[e.session,e.sessionPart]),[[10,1],[10,0],[8,0],[7,10],[7,2],[7,1],[7,0]]);
+  } finally {await db.close();}
+});
+
+test('confirmation binds selection, audience, revisions and private comparison data',async()=>{
+  const db=await database(),dm=randomUUID(),player=randomUUID(),req=()=>randomUUID();
+  const q=async(sql,args=[])=>Object.values((await db.query(sql,args)).rows[0])[0];
+  const hash=v=>createHash('sha256').update(JSON.stringify(v)).digest('hex');
+  try {
+    await db.exec(fixtureSql());
+    await db.query('insert into auth.users values($1,false,now()),($2,true,now())',[dm,player]);
+    await db.query('insert into journal.dms values($1)',[dm]);
+    await identity(db,'authenticated',dm,'aal2');
+    const payload={version:1,session:{number:7,part:1,title:'Mini'},entries:[{doc:{sourceKey:'review.root',
+      kind:'thread',title:'Review root',body:'A gate',aliases:[],linkKeys:[],note:'Private'},digest:hash('root')}]};
+    const batch=await q('select public.journal_stage($1,$2)',[payload,hash(payload)]);
+    const details=await q('select public.journal_import_details($1)',[batch.id]);
+    assert.equal(details[0].current,null);assert.equal(details[0].proposed.note,'Private');
+    const selection=[{key:'review.root',publish:true,audience:{scope:'selected',to:['leafland']}}];
+    const plan=await q('select public.journal_import_plan($1,$2)',[batch.id,selection]);
+    assert.equal(plan.new,1);assert.equal(plan.newlyVisible.leafland[0].key,'review.root');
+    const changed=[{...selection[0],audience:{scope:'party',to:[]}}];
+    const confirm=(sel,token)=>q('select public.journal_import_confirmed($1,$2,$3,$4)',[batch.id,req(),sel,token]);
+    assert.equal((await confirm(changed,plan.token)).stalePlan,true);
+    await assert.rejects(()=>q('select public.journal_import_apply($1,$2,$3)',[batch.id,req(),selection]),/permission denied/);
+    await assert.rejects(()=>q("select public.journal_batch_apply($1,array['review.root'],true,'party',array[]::text[])",[batch.id]),/permission denied/);
+    await confirm(selection,plan.token);
+    const item=(await q('select public.journal_catalog()')).items.find(i=>i.sourceKey==='review.root');
+    const newer=structuredClone(payload);newer.entries[0].doc.body='Updated gate';newer.entries[0].digest=hash('updated');
+    const next=await q('select public.journal_stage($1,$2)',[newer,hash(newer)]);
+    const proposal=[{key:'review.root'}];
+    const before=await q('select public.journal_import_plan($1,$2)',[next.id,proposal]);
+    await q('select public.journal_save($1,$2,$3,$4)',[req(),item.id,item.revision,{...item.doc,note:'Edited privately'}]);
+    assert.equal((await q('select public.journal_import_confirmed($1,$2,$3,$4)',[next.id,req(),proposal,before.token])).stalePlan,true);
+    await identity(db,'authenticated',player);
+    await assert.rejects(()=>q('select public.journal_import_details($1)',[batch.id]),/Unauthorized/);
+    await assert.rejects(()=>q('select public.journal_import_plan($1,$2)',[batch.id,selection]),/Unauthorized/);
   } finally {await db.close();}
 });

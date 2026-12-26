@@ -16,7 +16,7 @@ const feed={character:"leafland",name:"Leafland",version:1,entries:[{
 const desk={items:[{id,revision:3,kind:"thread",title:doc.title,body:doc.body,audience:doc.audience,
   published:true,delivered:["leafland"],read:[]}],changes:[]};
 const batch={id:"22222222-2222-4222-8222-222222222222",applied:false,rolledBack:false,
-  diff:example.entries.map((e:{sourceKey:string;title:string})=>({key:e.sourceKey,title:e.title,id:null,revision:null,status:"addition"}))};
+  diff:example.entries.map((e:{sourceKey:string;title:string})=>({key:e.sourceKey,title:e.title,id:null,revision:null,status:"pending"}))};
 
 test("synthetic player screens, media and offline shell",async({browser})=>{
   const context=await browser.newContext({viewport:{width:390,height:844}});
@@ -63,13 +63,17 @@ test("synthetic DM studio screen review with isolated API stubs",async({browser}
   const page=await context.newPage();
   try {
     // UI-only screenshots. The separate live suite exercises these routes on Supabase.
+    let staged=false;
     await page.route("**/api/**",async route=>{
       const path=new URL(route.request().url()).pathname.slice(5);
       const response:Record<string,unknown>={
         session:{session:{role:"dm"},mode:"supabase"},"dm/desk":desk,"dm/catalog":catalog,
-        "dm/preview/leafland":feed,"dm/characters":[],"dm/imports":[],
-        "dm/imports/stage":batch
+        "dm/preview/leafland":feed,"dm/characters":[],"dm/imports":staged?[batch]:[],
+        "dm/imports/stage":batch,
+        "dm/imports/details":example.entries.map((e:{sourceKey:string;title:string})=>({key:e.sourceKey,current:null,
+          proposed:{...e,session:21,audience:{scope:"dm",to:[]},published:false,archived:false},dependencies:[]}))
       };
+      if(path==="dm/imports/stage") staged=true;
       await route.fulfill({status:200,contentType:"application/json",body:JSON.stringify(response[path]??{})});
     });
     await page.goto("/dm");

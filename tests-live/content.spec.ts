@@ -67,6 +67,7 @@ test.afterAll(async()=>{
   await db.end();
 });
 test("DM authoring, reviewed import, player isolation and private media on Supabase",async({browser})=>{
+  test.setTimeout(360000);
   const dm=await browser.newContext({viewport:{width:1440,height:1000}});
   const one=await browser.newContext({viewport:{width:390,height:844}});
   const two=await browser.newContext({viewport:{width:320,height:760}});
@@ -131,6 +132,15 @@ test("DM authoring, reviewed import, player isolation and private media on Supab
     await expect(a.getByRole("dialog")).toBeVisible();await a.getByRole("button",{name:"Zoom in"}).click();
     await shot(a,"player-media");
     await a.getByRole("button",{name:"Close"}).click();
+    // Replacing an attachment must preserve its reference and remain private.
+    await d.getByLabel("Alternative text").fill("Synthetic replacement seal");
+    await d.getByLabel("File",{exact:true}).setInputFiles({name:"replacement.png",mimeType:"image/png",
+      buffer:await sharp({create:{width:32,height:32,channels:3,background:"#805020"}}).png().toBuffer()});
+    d.once("dialog",dialog=>dialog.accept());
+    await d.getByRole("button",{name:"Upload attachment"}).click();
+    await expect(d.getByText("Private attachment saved.")).toBeVisible();
+    expect((await one.request.get("/api/items/"+entry.id+"/file")).status()).toBe(200);
+    expect((await two.request.get("/api/items/"+entry.id+"/file")).status()).toBe(404);
     const stale=await dm.request.post("/api/dm/documents",{headers:{Origin:origin},data:{
       requestId:randomUUID(),id:entry.id,revision:entry.revision,doc:entry.doc}});
     expect(stale.status()).toBe(409);
@@ -140,25 +150,106 @@ test("DM authoring, reviewed import, player isolation and private media on Supab
     await d.getByLabel("Batch JSON").fill(example);
     await d.getByRole("button",{name:"Validate and stage"}).click();
     await expect(d.getByRole("heading",{name:"Review differences"})).toBeVisible();
-    await shot(d,"dm-imports",true);
-    await d.getByRole("checkbox").first().check();
-    // Select the full synthetic batch, including linked entries.
-    for(const checkbox of await d.locator(".diff-list input[type=checkbox]").all()) await checkbox.check();
-    await d.getByLabel("Publish selected entries immediately").check();
+    await shot(d,"import-desktop-overview");
+    const rows=d.locator(".import-list li");
+    for(const row of await rows.all()) {
+      await row.getByRole("checkbox").check();
+      await row.getByRole("button").click();
+      await d.getByLabel("Publish entry").check();
+      await d.getByLabel("Audience",{exact:true}).selectOption("party");
+    }
+    await rows.first().getByRole("button").click();
+    await d.locator(".import-workspace").screenshot({path:out+"/import-comparison.png"});
+    await d.getByLabel("Audience",{exact:true}).selectOption("selected");
+    await d.getByLabel("Balasar",{exact:true}).check();
+    await d.locator(".import-workspace").screenshot({path:out+"/import-audience.png"});
     await d.getByLabel("Audience",{exact:true}).selectOption("party");
     await d.getByRole("button",{name:"Review import"}).click();
+    await expect(d.getByRole("heading",{name:"Confirm selected changes"})).toBeVisible();
+    await d.locator(".import-confirm").screenshot({path:out+"/import-confirmation.png"});
     await d.getByRole("button",{name:"Confirm import"}).click();
     await expect(d.getByText("Selected entries applied.")).toBeVisible();
     await a.getByRole("link",{name:"Threads",exact:true}).click();
     await expect(a.getByRole("link",{name:/The Copper Crossing/})).toBeVisible({timeout:30000});
     await b.getByRole("link",{name:"Threads",exact:true}).click();
     await expect(b.getByRole("link",{name:/The Copper Crossing/})).toBeVisible({timeout:30000});
-    await d.getByRole("button",{name:"Validate and stage"}).click();
-    await expect(d.getByText(/duplicate/).first()).toBeVisible();
+    await d.getByRole("button",{name:"Close batch"}).click();
     d.once("dialog",dialog=>dialog.accept());
     await d.getByRole("button",{name:"Roll back batch"}).click();
     await expect(d.getByText("Batch rolled back.")).toBeVisible();
     await expect(a.getByRole("link",{name:/The Copper Crossing/})).toHaveCount(0,{timeout:30000});
+    // A persistent, multi-session review using only synthetic material.
+    const post=async(path:string,data:unknown)=>{
+      const r=await dm.request.post("/api/"+path,{headers:{Origin:origin},data});
+      expect(r.status(),path+": "+await r.text()).toBe(200);return r.json();
+    };
+    const entries=Array.from({length:30},(_,i)=>({sourceKey:"live7.e"+String(i).padStart(2,"0"),
+      kind:i===1||i===2?"fact":"thread",...(i===1||i===2?{parentKey:"live7.e00",shareable:true}:{}),
+      title:"Survey record "+i,body:"Synthetic survey record "+i,aliases:[],linkKeys:[]}));
+    const batch={version:1,session:7,entries};
+    const staged=await post("dm/imports/stage",{batch});
+    for(const session of ["7.1","7.10",8]) {
+      await post("dm/imports/stage",{batch:{version:1,session,entries:[{sourceKey:"live"+String(session).replace(".","p"),
+        kind:"session",title:"Session "+session,body:"Synthetic session"}]}});
+    }
+    await d.getByRole("button",{name:/Survey record 0/}).click();
+    await expect(d.getByText(/0 of 30 applied/)).toBeVisible();
+    for(const i of Array.from({length:10},(_,i)=>i)) await d.getByRole("checkbox",{name:"Select Survey record "+i,exact:true}).check();
+    for(const i of [0,1,2]) {
+      await d.locator(".import-list li").filter({has:d.getByRole("checkbox",{name:"Select Survey record "+i,exact:true})}).getByRole("button").click();
+      await d.getByLabel("Publish entry").check();
+      await d.getByLabel("Audience",{exact:true}).selectOption(i===1?"selected":"party");
+      if(i===1) await d.getByLabel("Balasar",{exact:true}).check();
+    }
+    await d.getByRole("button",{name:"Review import"}).click();
+    await d.getByRole("button",{name:"Confirm import"}).click();
+    await expect(d.getByText(/10 of 30 applied/)).toBeVisible();
+    const catalogAfter=await (await dm.request.get("/api/dm/catalog")).json();
+    const root=catalogAfter.items.find((i:{sourceKey:string})=>i.sourceKey==="live7.e00");
+    const beforePlayer=await (await two.request.get("/api/journal")).json();
+    await post("dm/documents",{requestId:randomUUID(),id:root.id,revision:root.revision,doc:{...root.doc,note:"Private editorial note"}});
+    const afterPlayer=await (await two.request.get("/api/journal")).json();
+    expect(afterPlayer).toEqual(beforePlayer);
+    await d.getByRole("button",{name:"Close batch"}).click();
+    await d.getByRole("button",{name:/Survey record 0/}).click();
+    for(const i of Array.from({length:10},(_,i)=>i+10)) await d.getByRole("checkbox",{name:"Select Survey record "+i,exact:true}).check();
+    await d.getByRole("button",{name:"Review import"}).click();
+    await d.getByRole("button",{name:"Confirm import"}).click();
+    await expect(d.getByText(/20 of 30 applied/)).toBeVisible();
+    await shot(d,"import-partial-progress");
+    await d.getByRole("button",{name:"Close batch"}).click();
+    const history=d.locator(".diff-list li").filter({hasText:"Survey record 0"});
+    d.once("dialog",dialog=>dialog.accept());
+    await history.getByRole("button",{name:"Roll back application"}).last().click();
+    await expect(d.getByText("Application rolled back.")).toBeVisible();
+    const change={...entries[0],body:"A competing proposal"};
+    const first=await post("dm/imports/stage",{batch:{version:1,session:7,entries:[change]}});
+    const other=await post("dm/imports/stage",{batch:{version:1,session:7,entries:[{...change,body:"A newer proposal"}]}});
+    await post("dm/imports/compare",{id:other.id,key:change.sourceKey,decision:"refresh"});
+    const selection=[{key:change.sourceKey}];
+    const plan=await post("dm/imports/plan",{id:other.id,selection});
+    await post("dm/imports/apply",{id:other.id,selection,requestId:randomUUID(),confirmation:plan.token});
+    const stalePlan=await post("dm/imports/plan",{id:first.id,selection});
+    const staleApply=await dm.request.post("/api/dm/imports/apply",{headers:{Origin:origin},data:{
+      id:first.id,selection,requestId:randomUUID(),confirmation:stalePlan.token}});
+    expect(staleApply.status()).toBe(409);
+    await d.reload();
+    await d.getByRole("button",{name:"Imports",exact:true}).click();
+    await d.getByRole("button",{name:/Survey record 0/}).filter({hasText:"staged"}).first().click();
+    await d.getByRole("button",{name:"Compare changes"}).click();
+    await d.locator(".import-workspace").screenshot({path:out+"/import-conflict.png"});
+    await d.getByRole("button",{name:"Refresh proposal against current version"}).click();
+    await expect(d.getByText("Proposal refreshed. Review the new comparison before applying.")).toBeVisible();
+    for(const width of [320,390,430,768,1440]) {
+      await d.setViewportSize({width,height:900});
+      if(width<=760) {
+        await d.getByRole("button",{name:"Back to entries"}).click();
+        await d.locator(".import-list li").first().getByRole("button").click();
+      }
+      expect(await d.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBeTruthy();
+      if(width===390) await d.locator(".import-workspace").screenshot({path:out+"/import-mobile-review.png"});
+    }
+    expect(staged.id).toBeTruthy();expect(first.id).not.toBe(other.id);
     await d.getByRole("button",{name:"Live desk"}).click();
     await d.getByLabel("Read-only player preview").selectOption("balasar");
     await expect(d.locator(".preview-window").getByRole("heading",{name:"Balasar’s Journal"})).toBeVisible();

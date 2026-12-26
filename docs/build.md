@@ -204,3 +204,14 @@ For a fictional multi-session import, apply [session 21](../public/examples/copp
 [GitHub Actions run 51885160171](https://github.com/cameronjohnboyle2-hub/wardens-journal/actions/runs/51885160171) passed both the demo and disposable Supabase jobs for commit `b0d2e3a`. This includes dependency installation, lint, TypeScript, unit and database tests, production build, Playwright demo scenarios, SQL smoke checks, live Auth/MFA, Storage and Realtime integration, and independent DM and player browser sessions. [Synthetic screenshots](design.md#release-screens) are checked in for review.
 
 The live integration suite now also measures ten synthetic reveal-to-visible deliveries through Realtime and the authorized HTTP projection. Timings are printed in the workflow log. Physical-device installation, accessibility testing with actual assistive technology, hosting configuration and recovery rehearsals remain release-owner checks. No hosted deployment was performed.
+
+
+### Import revision checks
+
+Run the full workflow after the forward migrations through
+`202610010007_import_review.sql`. The database tests cover stale staging,
+character-visible revisions, partial application, rollback, session ordering
+and confirmation invalidation. The live browser suite exercises independent
+DM and player sessions, private attachments and the import workspace at
+320, 390, 430, 768 and 1440 pixels. Download the synthetic screenshot
+artifact from the successful workflow run for visual review.

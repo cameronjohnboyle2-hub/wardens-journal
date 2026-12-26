@@ -269,3 +269,50 @@ textarea { font:inherit; color:inherit; }
 
 .desk-header button { color: #21160f; background: var(--action); border-color: var(--action); }
 .desk-preview .preview-window > p { margin: .5rem; padding: .75rem; }
+
+/* Campaign import review */
+.import-workspace { margin-top: 1.5rem; border-top: 1px solid var(--desk-line, #51463d); padding-top: 1.5rem; }
+.import-header { display:flex; justify-content:space-between; align-items:flex-start; gap:1rem; margin-bottom:1rem; }
+.import-header h2,.import-header p { margin:.25rem 0; }
+.import-columns { display:grid; grid-template-columns:minmax(0, 35fr) minmax(0, 65fr); gap:1rem; align-items:start; }
+.import-list,.import-detail,.import-confirm { min-width:0; border:1px solid #51463d; background:#29241f; border-radius:10px; padding:1rem; }
+.import-list label,.import-detail label { min-width:0; }
+.import-list-scroll { max-height:65vh; overflow:auto; margin-top:.75rem; }
+.import-list ul { list-style:none; padding:0; margin:0; }
+.import-list li { display:flex; align-items:center; gap:.45rem; border-bottom:1px solid #51463d; padding:.25rem; }
+.import-list li.active { background:#40342a; border-radius:6px; }
+.import-list li button { flex:1; min-width:0; text-align:left; background:transparent; border:0; padding:.65rem .4rem; color:inherit; }
+.import-list li strong,.import-list li small { display:block; overflow-wrap:anywhere; }
+.import-list li small { margin-top:.3rem; color:#d1bda9; }
+.import-check { flex:none; margin:0; padding:.4rem; }
+.status-badge { border:1px solid #75614f; border-radius:1rem; padding:.1rem .45rem; font-size:.78rem; }
+.import-detail h3 { overflow-wrap:anywhere; }
+.import-back { display:none; }
+.import-warning { border-left:3px solid #e8ae78; background:#3c3025; padding:.8rem; margin:.8rem 0; }
+.import-audience { border:1px solid #665344; border-radius:8px; padding:.8rem; margin:1rem 0; }
+.import-audience legend { padding:0 .35rem; }
+.import-diff h3 { margin:1.25rem 0 .5rem; }
+.import-field { margin:.75rem 0; }
+.import-field h4 { margin:.3rem 0; font-size:.95rem; }
+.import-values { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.5rem; }
+.import-values.single { grid-template-columns:1fr; }
+.import-values > div { border:1px solid #51463d; border-radius:6px; padding:.65rem; min-width:0; }
+.import-values strong { font-size:.78rem; }
+.import-values p { white-space:pre-wrap; overflow-wrap:anywhere; margin:.35rem 0 0; }
+.diff-old { background:#382927; border-color:#70504a !important; }
+.diff-new { background:#29352b; border-color:#4d6852 !important; }
+.dm-only-diff { border-top:1px solid #665344; margin-top:1rem; }
+.unchanged-fields button { font-size:.85rem; }
+.import-confirm { margin-top:1rem; }
+.import-confirm section { margin-top:1rem; }
+.import-workspace :focus-visible { outline:3px solid #f3b77f; outline-offset:3px; }
+@media(max-width:760px) {
+  .import-columns { display:block; }
+  .import-columns .import-detail { display:none; }
+  .import-columns.show-detail .import-list { display:none; }
+  .import-columns.show-detail .import-detail { display:block; }
+  .import-back { display:inline-block; }
+  .import-list-scroll { max-height:55vh; }
+  .import-values { grid-template-columns:1fr; }
+  .import-header { flex-wrap:wrap; }
+}

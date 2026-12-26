@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { formatSession, sessionOf } from "@/lib/session";
+import { ImportReview } from "./ImportReview";
 import { api, ApiError } from "@/lib/client";
 import { characters, names, type Audience, type Kind } from "@/lib/journal";
 import { blankDocument, kinds, parseImport, type BatchReview, type Catalog, type CatalogItem,
@@ -138,108 +139,50 @@ function EntryEditor({onChanged,onDirtyChange}:{onChanged:()=>void;onDirtyChange
 }
 function ImportStudio({onChanged}:{onChanged:()=>void}) {
   const [text,setText]=useState("");
-  const [batches,setBatches]=useState<BatchReview[]>([]);
-  const [review,setReview]=useState<BatchReview|null>(null);
-  const [keys,setKeys]=useState<string[]>([]);
-  const [publish,setPublish]=useState(false);
-  const [audience,setAudience]=useState<Audience>({scope:"dm",to:[]});
-  const [confirm,setConfirm]=useState(false);
+  const [batches,setBatches]=useState<BatchReview[]|null>(null);
+  const [reviewId,setReviewId]=useState<string|null>(null);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   const [status,setStatus]=useState("");
-  const load=useCallback(async()=>setBatches(await api<BatchReview[]>("dm/imports")),[]);
-  useEffect(()=>{let live=true;api<BatchReview[]>("dm/imports").then(b=>{if(live)setBatches(b);}).catch(e=>{if(live)setError(message(e));});return ()=>{live=false;};},[]);
-  const [comparison,setComparison]=useState<{key:string;current:unknown;proposed:unknown}|null>(null);
-  function open(b:BatchReview) {setReview(b);setKeys([]);setConfirm(false);setError("");setComparison(null);}
-  async function compare(key:string,decision?: "keep"|"refresh") {
-    if(!review)return;
-    setBusy(true);setError("");setConfirm(false);
-    try {
-      if(decision) {
-        await api("dm/imports/compare",{id:review.id,key,decision});
-        const fresh=await api<BatchReview[]>("dm/imports");
-        setBatches(fresh);setReview(fresh.find(b=>b.id===review.id)??null);setComparison(null);setKeys([]);
-        setStatus(decision==="refresh"?"Proposal refreshed. Review it before applying.":"Current entry kept.");
-      } else {
-        const result=await api<{key:string;current:unknown;proposed:unknown}>("dm/imports/compare",{id:review.id,key});
-        setComparison(result);
-      }
-    } catch(e){setError(message(e));} finally{setBusy(false);}
-  }
-  async function restage() {
-    if(!review)return;
-    setBusy(true);setError("");
-    try {
-      await api("dm/imports/restage",{id:review.id});
-      const fresh=await api<BatchReview[]>("dm/imports");setBatches(fresh);
-      setReview(fresh.find(b=>b.id===review.id)??null);setStatus("Batch restaged. Review all entries again.");
-    } catch(e){setError(message(e));} finally{setBusy(false);}
-  }
+  const load=useCallback(async()=>{setBatches(await api<BatchReview[]>("dm/imports"));},[]);
+  useEffect(()=>{let live=true;api<BatchReview[]>("dm/imports").then(b=>{if(live)setBatches(b);})
+    .catch(e=>{if(live)setError(message(e));});return ()=>{live=false;};},[]);
+  const review=batches?.find(b=>b.id===reviewId);
   async function stage() {
     setBusy(true);setError("");setStatus("");
     try {
       const batch=parseImport(JSON.parse(text));
-      const r=await api<BatchReview>("dm/imports/stage",{batch});open(r);await load();setStatus("Batch staged privately.");
+      const r=await api<BatchReview>("dm/imports/stage",{batch});
+      await load();setReviewId(r.id);setStatus("Batch staged privately.");
     } catch(e){setError(message(e));} finally{setBusy(false);}
-  }
-  async function apply() {
-    if(!review)return;setBusy(true);setError("");
-    try {
-      await api("dm/imports/apply",{id:review.id,requestId:crypto.randomUUID(),selection:keys.map(key=>({key,...(publish?{publish:true,audience,allowBroaden:true}:{})}))});
-      const fresh=await api<BatchReview[]>("dm/imports");setBatches(fresh);setReview(fresh.find(b=>b.id===review.id)??null);setKeys([]);setConfirm(false);setStatus("Selected entries applied.");onChanged();
-    } catch(e){
-      setError(message(e));setConfirm(false);
-      if(e instanceof ApiError && e.status===409) {
-        const fresh=await api<BatchReview[]>("dm/imports").catch(()=>null);
-        if(fresh){setBatches(fresh);setReview(fresh.find(b=>b.id===review.id)??null);}
-      }
-    } finally{setBusy(false);}
   }
   async function rollback(id:string,applicationId?:string) {
     setBusy(true);setError("");
-    try {await api("dm/imports/rollback",{id,applicationId});await load();setReview(null);setStatus("Batch rolled back.");onChanged();}
-    catch(e){setError(message(e)+" Later edits must be resolved before rollback.");} finally{setBusy(false);}
+    try {
+      await api("dm/imports/rollback",{id,applicationId});await load();
+      setStatus(applicationId?"Application rolled back.":"Batch rolled back.");onChanged();
+    } catch(e){setError(message(e)+" Later edits must be resolved before rollback.");} finally{setBusy(false);}
   }
   return <section className="import-studio"><h2>Reviewed imports</h2>
-    <p>Stage a version 1 JSON batch privately, review the differences, then apply selected entries.</p>
+    <p>Stage a JSON batch privately, review differences, then apply selected entries.</p>
     <p><a href="/examples/import-template.json" download>Download template</a> · <a href="/examples/copper-crossing.json" download>Download synthetic example</a></p>
     {error && <p role="alert" className="desk-error">{error}</p>}{status && <p role="status">{status}</p>}
-    <label>Load JSON file<input type="file" accept=".json,application/json" onChange={e=>{const f=e.target.files?.[0];if(f) {
-      if(f.size>2_000_000){setError("Batch exceeds 2 MB.");return;}
-      void f.text().then(setText).catch(err=>setError(message(err)));
-    }}}/></label>
-    <label>Batch JSON<textarea rows={8} value={text} onChange={e=>setText(e.target.value)} spellCheck={false}/></label>
-    <button disabled={busy||!text.trim()} onClick={()=>void stage()}>Validate and stage</button>
-    {review && <section className="review-box"><h3>Review differences</h3>
-      <p>{review.diff.filter(d=>d.status==="applied").length} of {review.diff.length} applied · {review.diff.filter(d=>d.status==="pending").length} pending · {review.diff.filter(d=>d.status==="conflict").length} conflicts</p>
-      {review.restageRequired && <button disabled={busy} onClick={()=>void restage()}>Restage for review</button>}
-      <ul className="diff-list">{review.diff.map(d=><li key={d.key}><label className="check-label">
-        <input type="checkbox" disabled={d.status!=="pending"}
-          checked={keys.includes(d.key)} onChange={e=>{setKeys(old=>e.target.checked?[...old,d.key]:old.filter(k=>k!==d.key));setConfirm(false);}}/>
-        <span><strong>{d.title}</strong><small>{d.key} · {d.status}</small></span></label>
-        {d.status==="conflict" && <div><p>This entry has changed since this import was reviewed.</p>
-          <button disabled={busy} onClick={()=>void compare(d.key)}>Compare changes</button>{" "}
-          <button disabled={busy} onClick={()=>void compare(d.key,"keep")}>Keep current entry</button>{" "}
-          <button disabled={busy} onClick={()=>void compare(d.key,"refresh")}>Refresh proposal against current version</button>
-        </div>}</li>)}</ul>
-      {comparison && <section><h3>Compare {comparison.key}</h3><h4>Current</h4>
-        <pre>{JSON.stringify(comparison.current,null,2)}</pre><h4>Proposal</h4>
-        <pre>{JSON.stringify(comparison.proposed,null,2)}</pre><button onClick={()=>setComparison(null)}>Close comparison</button></section>}
-      {<>
-        <label className="check-label"><input type="checkbox" checked={publish} onChange={e=>{setPublish(e.target.checked);setConfirm(false);}}/>Publish selected entries immediately</label>
-        {publish && <AudienceFields value={audience} onChange={a=>{setAudience(a);setConfirm(false);}}/>}
-        {confirm ? <div className="review-box"><p>Apply {keys.length} entries · {publish?audienceLabel(audience):"Private drafts"}?</p>
-          <button disabled={busy} onClick={()=>void apply()}>Confirm import</button>{" "}
-          <button onClick={()=>setConfirm(false)}>Cancel</button></div> :
-          <button disabled={busy||!keys.length} onClick={()=>setConfirm(true)}>Review import</button>}
-      </>}
-      {review.applications?.filter(a=>!a.rolledBack).map(a=><p key={a.id}>Application · {a.keys.length} entries <button disabled={busy} onClick={()=>{if(window.confirm("Roll back this application?"))void rollback(review.id,a.id);}}>Roll back application</button></p>)}
-    </section>}
-    <section><h3>Batch history</h3>{!batches.length && <p>No staged batches.</p>}
-      <ul className="diff-list">{batches.map(b=><li key={b.id}>
-        <button onClick={()=>open(b)}>{b.diff[0]?.title??b.id} · {b.rolledBack?"Rolled back":b.applied?"Applied":"Staged"}</button>
-        {b.applied&&!b.rolledBack && <button disabled={busy} onClick={()=>{if(window.confirm("Roll back all changes from this batch?"))void rollback(b.id);}}>Roll back batch</button>}
-      </li>)}</ul>
-    </section>
+    {review?<ImportReview key={review.id} batch={review} onRefresh={load} onClose={()=>setReviewId(null)} onChanged={onChanged}/>:<>
+      <label>Load JSON file<input type="file" accept=".json,application/json" onChange={e=>{const f=e.target.files?.[0];if(f) {
+        if(f.size>2_000_000){setError("Batch exceeds 2 MB.");return;}
+        void f.text().then(setText).catch(err=>setError(message(err)));
+      }}}/></label>
+      <label>Batch JSON<textarea rows={8} value={text} onChange={e=>setText(e.target.value)} spellCheck={false}/></label>
+      <button disabled={busy||!text.trim()} onClick={()=>void stage()}>Validate and stage</button>
+      <section><h3>Batch history</h3>{!batches && !error && <p role="status">Loading batches…</p>}
+        {batches?.length===0 && <p>No staged batches.</p>}
+        <ul className="diff-list">{batches?.map(b=><li key={b.id}>
+          <button onClick={()=>setReviewId(b.id)}>{b.diff[0]?.title??b.id} · {b.status?.replaceAll("_"," ")??"staged"}</button>
+          {b.applications?.filter(a=>!a.rolledBack).map(a=><p key={a.id}>{a.keys.length} entries · {new Date(a.at).toLocaleDateString()}{" "}
+            <button disabled={busy} onClick={()=>{if(window.confirm("Roll back this application?"))void rollback(b.id,a.id);}}>Roll back application</button></p>)}
+          {b.applied && <button disabled={busy} onClick={()=>{if(window.confirm("Roll back all remaining changes from this batch?"))void rollback(b.id);}}>Roll back batch</button>}
+        </li>)}</ul>
+      </section>
+    </>}
   </section>;
 }

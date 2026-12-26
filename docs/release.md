@@ -13,7 +13,7 @@ A static GitHub Pages export cannot run the authenticated server routes. For Cha
 - Create an isolated Supabase project for each environment. Enable anonymous Auth for character devices, email/password Auth for the DM, TOTP MFA and Realtime for `public.journal_ticks`. Configure the Auth site URL and approved redirect URLs for the chosen HTTPS origin. Disable public signup if the configured Auth settings allow anonymous sign-in independently, and verify both flows in a disposable environment.
 - Set `JOURNAL_BACKEND=supabase` and `JOURNAL_ORIGIN` to the exact HTTPS origin without a trailing slash. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` to the project’s public values before building. Set `SUPABASE_SERVICE_ROLE_KEY`, `JOURNAL_PIN_PEPPER`, `JOURNAL_NETWORK_SECRET` and `JOURNAL_VERIFICATION_SECRET` as server-only secrets. Generate distinct high-entropy secrets for each environment. Keep them out of logs and source control.
 - Configure the trusted reverse proxy to overwrite client-supplied forwarding headers. Verify rate limiting with real client addresses. Rotating the PIN pepper requires resetting character PINs. Rotating the verification secret invalidates recent verification cookies.
-- Review both files in `supabase/migrations` and take a backup before applying migrations. On an explicitly selected project, use the Supabase migration workflow (`supabase db push` after confirming the linked project). Check migration history and grants. Never run a reset against a hosted project. Check that `journal-private` is private and `journal_ticks` is in the Realtime publication.
+- Review all files in `supabase/migrations` and take a backup before applying migrations. On an explicitly selected project, use the Supabase migration workflow (`supabase db push` after confirming the linked project). Check migration history and grants. Never run a reset against a hosted project. Check that `journal-private` is private and `journal_ticks` is in the Realtime publication.
 - Create and verify the DM Auth account through the project’s administrative interface. As the database owner, insert only its verified user UUID into `journal.dms`. Sign in at `/dm`, enroll and verify TOTP, then set each character PIN. Share PINs privately. Test access with two devices and separate characters.
 - Keep `JOURNAL_DEMO` unset. Review the synthetic smoke tests and make sure no private data or secrets appear in public assets, logs, build output or browser responses.
 
@@ -40,3 +40,16 @@ Restore into an isolated project using the provider’s supported procedure. Res
 Roll the application back to the last compatible release if the new release fails. Database changes require a reviewed forward migration or an approved restore plan. Check compatibility before switching versions. Never reset a hosted database to roll back an application. Import rollback is available in the DM desk and refuses to overwrite later edits.
 
 PDF attachments are downloaded with a restrictive response policy. The application checks type, size and obvious active content. Review and sanitize PDFs before uploading them. Already downloaded content cannot be recalled after a permission withdrawal.
+
+
+## Import review release checks
+
+- Apply all forward migrations in order to a disposable environment first.
+- Verify a private draft, a selected-character fact and a party entry in
+  independent player sessions. Confirm a private note does not change player
+  revisions or delivery ticks.
+- Stage competing proposals and confirm stale changes cannot overwrite the
+  current entry. Test partial application, reopening and selective rollback.
+- Verify session 7.1 and 7.10 sort distinctly, and review the final audience
+  summary before confirming publication.
+- Confirm the full workflow passed for the exact PR head before release.

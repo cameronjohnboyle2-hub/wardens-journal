@@ -251,6 +251,7 @@ try {
   await db.query('delete from journal.reads where item_id=any($1::uuid[])',[[root,child]]);
   await db.query('delete from journal.changes where actor=any($1::uuid[])',[users]);
   await db.query('delete from journal.assets where item_id=$1',[root]);
+  await db.query('delete from journal.player_item_versions where item_id=any($1::uuid[])',[[root,child,benchmark]]);
   await db.query('delete from journal.items where id=$1',[child]);
   await db.query('delete from journal.items where id=$1',[root]);
   await db.query('delete from journal.items where id=$1',[benchmark]);

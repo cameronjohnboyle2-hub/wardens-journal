@@ -17,6 +17,22 @@ function uuid(v:unknown):string {
 }
 function rev(v:unknown) { return typeof v==="number" && Number.isSafeInteger(v) && v>0 ? v : bad(); }
 function slug(v:unknown) { return typeof v==="string" && (characters as readonly string[]).includes(v) ? v : bad(); }
+function importSelection(value:unknown) {
+  if(!Array.isArray(value) || !value.length || value.length>200) bad();
+  const selection=(value as unknown[]).map(v=>{
+    if(!v || typeof v!=="object" || Array.isArray(v)) return bad();
+    const c=v as Record<string,unknown>;
+    if(typeof c.key!=="string" || !/^[a-z0-9][a-z0-9._:-]{0,119}$/.test(c.key) ||
+      (c.publish!==undefined && typeof c.publish!=="boolean") ||
+      (c.allowBroaden!==undefined && typeof c.allowBroaden!=="boolean")) return bad();
+    const a=c.audience as Audience|undefined;
+    if(a && (!["dm","selected","party"].includes(a.scope) || !Array.isArray(a.to))) return bad();
+    return {key:c.key,...(c.publish===undefined?{}:{publish:c.publish}),
+      ...(a?{audience:{scope:a.scope,to:a.to.map(slug)}}:{}),
+      ...(c.allowBroaden===undefined?{}:{allowBroaden:c.allowBroaden})};
+  });
+  return selection;
+}
 // Bound streamed JSON before parsing, including requests without Content-Length.
 async function readJson(req:NextRequest):Promise<unknown> {
   const limit=2_100_000;
@@ -98,25 +114,19 @@ export async function supabaseHandle(req:NextRequest, params:{path:string[]}, wr
         (body.decision!=null && !["keep","refresh"].includes(String(body.decision)))) bad();
       return finish(await rpc(client,"journal_import_compare",{batch:uuid(body.id),key:body.key,decision:body.decision??null}));
     }
+    if(write && route==="dm/imports/details") {
+      await dm(); return finish(await rpc(client,"journal_import_details",{batch:uuid(body.id)}));
+    }
+    if(write && route==="dm/imports/plan") {
+      await dm(); return finish(await rpc(client,"journal_import_plan",{batch:uuid(body.id),selection:importSelection(body.selection)}));
+    }
     if(write && route==="dm/imports/apply") {
       await dm();
-      if(!Array.isArray(body.selection) || !body.selection.length || body.selection.length>200) bad();
-      const selection=(body.selection as unknown[]).map(v=>{
-        if(!v || typeof v!=="object" || Array.isArray(v)) return bad();
-        const c=v as Record<string,unknown>;
-        if(typeof c.key!=="string" || !/^[a-z0-9][a-z0-9._:-]{0,119}$/.test(c.key) ||
-          (c.publish!==undefined && typeof c.publish!=="boolean") ||
-          (c.allowBroaden!==undefined && typeof c.allowBroaden!=="boolean")) return bad();
-        const a=c.audience as Audience|undefined;
-        if(a && (!["dm","selected","party"].includes(a.scope) || !Array.isArray(a.to))) return bad();
-        return {key:c.key,...(c.publish===undefined?{}:{publish:c.publish}),
-          ...(a?{audience:{scope:a.scope,to:a.to.map(slug)}}:{}),
-          ...(c.allowBroaden===undefined?{}:{allowBroaden:c.allowBroaden})};
-      });
-      const result=await rpc<{conflicts?:string[];dependencies?:unknown[]}>(client,"journal_import_apply",
-        {batch:uuid(body.id),req:uuid(body.requestId),selection});
-      if(result.conflicts || result.dependencies) return apply(json({...result,
-        error:result.conflicts?"This entry has changed since this import was reviewed.":"Include the missing dependencies before applying."},409));
+      const selection=importSelection(body.selection);
+      const result=await rpc<{conflicts?:string[];dependencies?:unknown[];stalePlan?:boolean}>(client,"journal_import_confirmed",
+        {batch:uuid(body.id),req:uuid(body.requestId),selection,confirmation:typeof body.confirmation==="string" && /^[a-f0-9]{64}$/.test(body.confirmation)?body.confirmation:bad()});
+      if(result.conflicts || result.dependencies || result.stalePlan) return apply(json({...result,
+        error:result.stalePlan?"The review has changed. Review the selection again.":result.conflicts?"This entry has changed since this import was reviewed.":"Include the missing dependencies before applying."},409));
       return finish(result);
     }
     if(write && route==="dm/imports/rollback") {
