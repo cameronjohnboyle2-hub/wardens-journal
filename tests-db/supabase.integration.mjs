@@ -167,10 +167,40 @@ try {
   assert.ok((await a.c.storage.from('journal-private').download(object)).error);
   await call(admin,'journal_revoke_device',{uid:a.id});
   assert.equal(await call(a.c,'journal_state'),null);
+  // Race two decisions based on the same preview. Exactly one may commit.
+  const revision=Number((await db.query('select revision from journal.items where id=$1',[root])).rows[0].revision);
+  const writes=await Promise.all(['leafland','grug'].map(slug=>dm.rpc('journal_submit',{
+    req:randomUUID(),op:'reveal',item:root,expected:revision,scope:'selected',slugs:[slug]
+  })));
+  assert.equal(writes.filter(w=>!w.error).length,1);
+  assert.equal(writes.find(w=>w.error)?.error.code,'40001');
+  await denied(dm,'journal_submit',{req:randomUUID(),op:'undo',item:null,expected:null,scope:null,slugs:[],reverse_id:change});
+  await db.query("update journal.devices set expires_at=now()-interval '1 minute' where user_id=$1",[b.id]);
+  assert.equal(await call(b.c,'journal_state'),null);
+
+  const desk=browser(), live=browser();
+  assert.equal((await live('unlock',{character:'leafland',pin})).status,200);
+  assert.equal((await desk('dm/login',{email,password})).status,200);
+  const rotate='dm/characters/'+char.leafland+'/rotate';
+  const nextPin=String((Number(pin)%900000)+100000);
+  assert.ok([401,403].includes((await desk(rotate,{pin:nextPin})).status));
+  // Avoid reuse of a one-time code from the direct client above.
+  await new Promise(resolve=>setTimeout(resolve,31000-Date.now()%30000));
+  assert.equal((await desk('dm/mfa/verify',{factorId:enrolled.data.id,code:totp(enrolled.data.totp.secret)})).status,200);
+  assert.equal((await desk(rotate,{pin:nextPin})).status,200);
+  assert.equal((await live('journal')).status,401);
+  assert.equal(await call(a2.c,'journal_state'),null);
+  const fresh=browser();
+  assert.equal((await fresh('unlock',{character:'leafland',pin})).status,401);
+  assert.equal((await fresh('unlock',{character:'leafland',pin:nextPin})).status,200);
+  assert.equal((await fresh('journal')).status,200);
+  for(let i=0;i<5;i++) assert.equal((await other('unlock',{character:'grug',pin:'000000'})).status,401);
+  assert.equal((await other('unlock',{character:'grug',pin})).status,429);
+  console.log('Concurrent writes, device expiry, HTTP MFA, PIN rotation and throttling passed.');
   console.log('Local Supabase identity, MFA, file and reveal integration passed.');
 } finally {
   await Promise.allSettled(subscriptions.map(close=>close()));
-  if(pinsOwned) await db.query("delete from journal.pins where encoded_hash=$1 and character_id=any($2::uuid[])",[pinMarker,[char.leafland,char.grug]]);
+  if(pinsOwned) await db.query("delete from journal.pins where character_id=any($1::uuid[])",[[char.leafland,char.grug]]);
   await db.query('delete from journal.reads where item_id=any($1::uuid[])',[[root,child]]);
   await db.query('delete from journal.changes where actor=any($1::uuid[])',[users]);
   await db.query('delete from journal.assets where item_id=$1',[root]);
