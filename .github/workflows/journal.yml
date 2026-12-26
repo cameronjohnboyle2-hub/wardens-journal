@@ -1,0 +1,77 @@
+name: Journal verification
+on:
+  push:
+    branches: [milestone-2-identity-delivery, Website]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: journal-${{ github.event.pull_request.head.sha || github.sha }}
+  cancel-in-progress: true
+env:
+  NEXT_TELEMETRY_DISABLED: '1'
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [demo, supabase]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - name: Static checks, database tests and production build
+        if: matrix.suite == 'demo'
+        run: |
+          npm run lint
+          npm run typecheck
+          npm test
+          npm run build
+      - name: Browser scenarios
+        if: matrix.suite == 'demo'
+        run: |
+          npx --no-install playwright install --with-deps chromium
+          npm run test:e2e
+      - name: Start disposable Supabase and verify the journal
+        if: matrix.suite == 'supabase'
+        shell: bash
+        env:
+          JOURNAL_LOCAL_INTEGRATION: '1'
+          JOURNAL_ORIGIN: http://127.0.0.1:3000
+          JOURNAL_BACKEND: supabase
+        run: |
+          set -euo pipefail
+          cli() { npx --yes supabase@3.8.0 "$@"; }
+          docker info >/dev/null
+          cli start >/dev/null
+          config=$(cli status -o json)
+          export LOCAL_DATABASE_URL NEXT_PUBLIC_SUPABASE_URL NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY SUPABASE_SERVICE_ROLE_KEY
+          LOCAL_DATABASE_URL=$(jq -er '.DB_URL' <<<"$config")
+          NEXT_PUBLIC_SUPABASE_URL=$(jq -er '.API_URL' <<<"$config")
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$(jq -er '.ANON_KEY // .PUBLISHABLE_KEY' <<<"$config")
+          SUPABASE_SERVICE_ROLE_KEY=$(jq -er '.SERVICE_ROLE_KEY // .SECRET_KEY' <<<"$config")
+          unset config
+          echo "::add-mask::$LOCAL_DATABASE_URL"
+          echo "::add-mask::$SUPABASE_SERVICE_ROLE_KEY"
+          [[ "$NEXT_PUBLIC_SUPABASE_URL" == http://127.0.0.1:54321 ]]
+          node -e 'const u=new URL(process.env.LOCAL_DATABASE_URL); if(u.host!=="127.0.0.1:54322" || u.pathname!=="/postgres") process.exit(1)'
+          for key in JOURNAL_PIN_PEPPER JOURNAL_NETWORK_SECRET JOURNAL_VERIFICATION_SECRET; do
+            value=$(openssl rand -hex 32)
+            echo "::add-mask::$value"
+            export "$key=$value"
+          done
+          psql "$LOCAL_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f db/smoke.sql
+          node scripts/seed-local.mjs
+          npm run dev >"$RUNNER_TEMP/journal.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          curl -fsS --retry 20 --retry-connrefused --retry-delay 2 --max-time 60 "$JOURNAL_ORIGIN/dm" >/dev/null
+          node --test --test-timeout=240000 tests-db/supabase.integration.mjs
