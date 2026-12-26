@@ -15,3 +15,5 @@ Record pushed SHAs and Actions results at each checkpoint. Final verification mu
 A live integration cleanup failure in [run 51919621587](https://github.com/cameronjohnboyle2-hub/wardens-journal/actions/runs/51919621587) was corrected by removing synthetic player-version rows before deleting their parent test items.
 
 [Run 51921218891](https://github.com/cameronjohnboyle2-hub/wardens-journal/actions/runs/51921218891) passed the demo and live integration checks. Its live browser scenario exposed an ambiguous audience control label, now explicitly labelled for assistive technology and browser tests.
+
+[Run 51921750803](https://github.com/cameronjohnboyle2-hub/wardens-journal/actions/runs/51921750803) passed demo and live integration checks. The browser test needed to open an entry before comparing it. Screenshot inspection also identified overly prominent list buttons and a narrow desktop workspace; both were corrected.

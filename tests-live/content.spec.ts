@@ -160,6 +160,7 @@ test("DM authoring, reviewed import, player isolation and private media on Supab
     }
     await rows.first().getByRole("button").click();
     await d.locator(".import-workspace").screenshot({path:out+"/import-comparison.png"});
+    await rows.filter({hasText:"A brass seal"}).getByRole("button").click();
     await d.getByLabel("Audience",{exact:true}).selectOption("selected");
     await d.getByLabel("Balasar",{exact:true}).check();
     await d.locator(".import-workspace").screenshot({path:out+"/import-audience.png"});
@@ -235,11 +236,25 @@ test("DM authoring, reviewed import, player isolation and private media on Supab
     const staleApply=await dm.request.post("/api/dm/imports/apply",{headers:{Origin:origin},data:{
       id:first.id,selection,requestId:randomUUID(),confirmation:stalePlan.token}});
     expect(staleApply.status()).toBe(409);
+    // Competing confirmations run concurrently against the same editorial revision.
+    const competing=[];
+    for(const body of ["Concurrent north","Concurrent south"]) {
+      const candidate=await post("dm/imports/stage",{batch:{version:1,session:7,entries:[{...change,body}]}});
+      const candidatePlan=await post("dm/imports/plan",{id:candidate.id,selection});
+      competing.push({id:candidate.id,selection,requestId:randomUUID(),confirmation:candidatePlan.token});
+    }
+    const outcomes=await Promise.all(competing.map(data=>dm.request.post("/api/dm/imports/apply",{headers:{Origin:origin},data})));
+    expect(outcomes.map(r=>r.status()).sort()).toEqual([200,409]);
+    const winner=outcomes.findIndex(r=>r.status()===200);
+    const retry=await post("dm/imports/apply",competing[winner]);
+    expect(retry.applicationId).toBeTruthy();
     await d.reload();
     await d.getByRole("button",{name:"Imports",exact:true}).click();
     await d.getByRole("button",{name:/Survey record 0/}).filter({hasText:"staged"}).first().click();
     await d.locator(".import-list li").first().getByRole("button").click();
     await d.getByRole("button",{name:"Compare changes"}).click();
+    await expect(d.locator("#import-comparison")).toBeFocused();
+    await d.locator(".import-workspace").screenshot({path:out+"/import-before-after.png"});
     await d.locator(".import-workspace").screenshot({path:out+"/import-conflict.png"});
     await d.getByRole("button",{name:"Refresh proposal against current version"}).click();
     await expect(d.getByText("Proposal refreshed. Review the new comparison before applying.")).toBeVisible();
