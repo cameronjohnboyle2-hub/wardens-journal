@@ -25,7 +25,7 @@ Loading uses quiet blank lines. Empty sections say what belongs there without na
 
 ## Release screens
 
-The following captures use development fixtures. The player screens use the local demo adapter. The desktop DM screens use isolated UI test responses. The live Supabase browser suite also captures screens in the [verification artifact](https://github.com/cameronjohnboyle2-hub/wardens-journal/actions/workflows/journal.yml).
+The release captures use synthetic content in the live disposable Supabase browser suite. The illustrated map viewer below uses the local demo. The private upload viewer is also shown in [the live media capture](screenshots/release/player-private-media.png). The [verification artifact](https://github.com/cameronjohnboyle2-hub/wardens-journal/actions/runs/51885160171) contains the original live captures.
 
 | Home | Threads | World |
 | --- | --- | --- |
@@ -39,4 +39,6 @@ The following captures use development fixtures. The player screens use the loca
 | --- | --- | --- |
 | [Live desk](screenshots/release/dm-live.png) | [Editor](screenshots/release/dm-editor.png) | [Imports](screenshots/release/dm-imports.png) |
 
-Regenerate the local captures with `JOURNAL_RELEASE_SCREENSHOTS=docs/screenshots/release npm run test:e2e` after installing Playwright Chromium. The live suite uploads separate synthetic screenshots from the disposable backend.
+[Read-only DM preview](screenshots/release/dm-preview.png)
+
+The live suite writes captures to `JOURNAL_LIVE_SCREENSHOTS` when configured. The demo suite can generate additional local captures with `JOURNAL_RELEASE_SCREENSHOTS=test-results/release-screens npm run test:e2e`.

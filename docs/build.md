@@ -198,3 +198,9 @@ npm run build
 The GitHub Actions workflow also starts a disposable Supabase stack, runs SQL smoke and live integration tests, and runs `npm run test:live` against the app. Its script in `.github/workflows/journal.yml` documents the required loopback-only environment. The live tests create synthetic accounts and modify local data. Never run them against a hosted project. Use a fresh local stack for each run and discard it afterward.
 
 For a fictional multi-session import, apply [session 21](../public/examples/copper-crossing.json), [session 22](../public/examples/copper-crossing-session-22.json) and [session 23](../public/examples/copper-crossing-session-23.json) in order. Review the differences and recipients for each batch. Download the [template](../public/examples/import-template.json) from the repository or the DM desk.
+
+### Release verification record
+
+[GitHub Actions run 51885160171](https://github.com/cameronjohnboyle2-hub/wardens-journal/actions/runs/51885160171) passed both the demo and disposable Supabase jobs for commit `b0d2e3a`. This includes dependency installation, lint, TypeScript, unit and database tests, production build, Playwright demo scenarios, SQL smoke checks, live Auth/MFA, Storage and Realtime integration, and independent DM and player browser sessions. [Synthetic screenshots](design.md#release-screens) are checked in for review.
+
+The live integration suite now also measures ten synthetic reveal-to-visible deliveries through Realtime and the authorized HTTP projection. Timings are printed in the workflow log. Physical-device installation, accessibility testing with actual assistive technology, hosting configuration and recovery rehearsals remain release-owner checks. No hosted deployment was performed.

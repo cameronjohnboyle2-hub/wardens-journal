@@ -87,7 +87,7 @@ async function subscribe(c,characterId) {
 }
 let pinsOwned=false;
 const subscriptions=[];
-const users=[], root=randomUUID(), child=randomUUID(), object='test/'+randomUUID()+'.png';
+const users=[], root=randomUUID(), child=randomUUID(), benchmark=randomUUID(), object='test/'+randomUUID()+'.png';
 const char=await db.connect().then(()=>db.query("select id,slug from journal.characters where active")).then(r=>Object.fromEntries(r.rows.map(x=>[x.slug,x.id])));
 const client=()=>createClient(url,key,options);
 async function call(c,name,args) {
@@ -174,6 +174,29 @@ try {
   assert.equal(range.status,206);
   assert.deepEqual(Buffer.from(await range.arrayBuffer()),bytes.subarray(0,8));
   assert.equal((await other('items/'+root+'/file')).status,404);
+  // Measure ten synthetic reveal-to-visible deliveries through Realtime and the HTTP projection.
+  await db.query("insert into journal.items(id,source_key,kind,title,audience,published_at) values($1,$2,'thread','Delivery timing fixture','dm',now())",[benchmark,'test:'+benchmark]);
+  const timings=[];
+  async function awaitTickAfter(count) {
+    const deadline=Date.now()+15000;
+    while(tick.events.length<=count && Date.now()<deadline) await new Promise(resolve=>setTimeout(resolve,25));
+    assert.ok(tick.events.length>count,'Delivery tick timed out');
+  }
+  let benchmarkRevision=1;
+  for(let i=0;i<10;i++) {
+    const before=tick.events.length, started=performance.now();
+    await call(dm,'journal_submit',{req:randomUUID(),op:'reveal',item:benchmark,expected:benchmarkRevision++,scope:'selected',slugs:['leafland']});
+    await awaitTickAfter(before);
+    const projection=await (await http('journal')).json();
+    assert.ok(projection.entries.some(e=>e.id===benchmark),'Revealed item missing from projection');
+    timings.push(Math.round(performance.now()-started));
+    const withdrawal=tick.events.length;
+    await call(dm,'journal_submit',{req:randomUUID(),op:'reveal',item:benchmark,expected:benchmarkRevision++,scope:'dm',slugs:[]});
+    await awaitTickAfter(withdrawal);
+    assert.ok(!(await (await http('journal')).json()).entries.some(e=>e.id===benchmark),'Withdrawn item remains visible');
+  }
+  console.log('Ten reveal-to-visible trials (ms): '+timings.join(', ')+'; median '+timings.slice().sort((a,b)=>a-b)[5]);
+
   assert.equal((await call(a.c,'journal_file',{item:root})).key,object);
   await denied(b.c,'journal_file',{item:root});
   assert.ok((await call(a.c,'journal_state')).entries.some(e=>e.id===child));
@@ -230,6 +253,7 @@ try {
   await db.query('delete from journal.assets where item_id=$1',[root]);
   await db.query('delete from journal.items where id=$1',[child]);
   await db.query('delete from journal.items where id=$1',[root]);
+  await db.query('delete from journal.items where id=$1',[benchmark]);
   await admin.storage.from('journal-private').remove([object]);
   for(const id of users) await admin.auth.admin.deleteUser(id);
   await db.end();
