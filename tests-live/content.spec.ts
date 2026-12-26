@@ -78,6 +78,7 @@ test("DM authoring, reviewed import, player isolation and private media on Supab
     await d.getByLabel("Authenticator code").fill(totp(secret));
     await d.getByRole("button",{name:"Verify authenticator"}).click();
     await expect(d.getByRole("heading",{name:"Reveal or withdraw"})).toBeVisible();
+    await expect(d.locator(".preview-window").getByRole("heading",{name:"Leafland’s Journal"})).toBeVisible();
     await shot(d,"dm-live");
     await player(a,"Balasar");await player(b,"Galador");await player(a2,"Balasar");
     for(const tab of ["Home","Threads","World","Journal","Library"]) {

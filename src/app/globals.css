@@ -266,3 +266,6 @@ textarea { font:inherit; color:inherit; }
 .change-details { margin-block: .5rem; }
 .change-details summary { cursor: pointer; }
 .change-details pre { max-height: 24rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .8rem; }
+
+.desk-header button { color: #21160f; background: var(--action); border-color: var(--action); }
+.desk-preview .preview-window > p { margin: .5rem; padding: .75rem; }
