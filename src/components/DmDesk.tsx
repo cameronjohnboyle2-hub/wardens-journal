@@ -10,6 +10,20 @@ import { JournalFrame, JournalScreen } from "./JournalScreen";
 function audienceText(a: Audience) {
   return a.scope === "dm" ? "DM only" : a.scope === "party" ? "Entire party" : a.to.map(c=>names[c]).join(", ");
 }
+function ChangeDetails({id}:{id:string}) {
+  const [data,setData]=useState<unknown>(null);
+  const [error,setError]=useState("");
+  const [loading,setLoading]=useState(false);
+  return <details className="change-details" onToggle={e=>{
+    if(!e.currentTarget.open || data || loading) return;
+    setLoading(true);setError("");
+    void api("dm/history/"+id).then(setData).catch(err=>setError(err.message)).finally(()=>setLoading(false));
+  }}><summary>View change details</summary>
+    {loading && <p role="status">Loading change…</p>}
+    {error && <p role="alert">{error} Close and reopen to retry.</p>}
+    {data != null && <pre>{JSON.stringify(data,null,2)}</pre>}
+  </details>;
+}
 export function DmDesk() {
   const [active, setActive] = useState(false);
   const [view,setView]=useState<"live"|"entries"|"imports">("live");
@@ -174,6 +188,8 @@ export function DmDesk() {
       <section><h2>Change log</h2>{!desk?.changes.length && <p>No changes yet.</p>}
         {desk?.changes.map(c=><div className="log-row" key={c.id}><strong>{c.action} · {c.title}</strong>
           <p>{audienceText(c.audience)} · revision {c.revision}</p>
+          {c.createdAt && <p><time dateTime={c.createdAt}>{new Date(c.createdAt).toLocaleString()}</time>{c.actor && <> · {c.actor}</>}</p>}
+          {backend==="supabase" && <ChangeDetails id={c.id}/>}
           {!c.reversed && c.action!=="Undo" && <button disabled={busy} onClick={()=>{
             if(["create","edit","asset"].includes(c.operation??"")) {
               setBusy(true);setError("");

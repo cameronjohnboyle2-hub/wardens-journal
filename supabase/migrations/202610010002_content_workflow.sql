@@ -338,7 +338,7 @@ begin
  ) order by i.sort_order,i.id) from journal.items i),'[]'::jsonb),
  'changes',coalesce((select jsonb_agg(jsonb_build_object(
    'id',ch.id::text,'itemId',ch.after_data->>'id','title',ch.after_data->>'title',
-   'operation',ch.action,'action',case when ch.action='create' then 'Created'
+   'createdAt',ch.created_at,'actor',ch.actor,'operation',ch.action,'action',case when ch.action='create' then 'Created'
       when ch.action='edit' then 'Edited' when ch.action='asset' then 'Attachment replaced'
       when ch.action='share' then 'Shared with party'
       when ch.action='undo' then 'Undo'
@@ -367,6 +367,20 @@ set search_path='' as $$
  from eligible i left join journal.assets a on a.item_id=i.id
  left join journal.reads r on r.item_id=i.id and r.character_id=who
 $$;
+-- Audit snapshots are available only to the verified DM. Storage keys stay private.
+create function public.journal_change_detail(change_id bigint) returns jsonb language plpgsql stable security definer
+set search_path='' as $$
+declare ch journal.changes;
+begin
+ if not journal.is_dm() then raise exception 'Unauthorized' using errcode='42501'; end if;
+ select * into ch from journal.changes where id=change_id;
+ if not found then raise exception 'Unavailable' using errcode='P0002'; end if;
+ return jsonb_build_object('id',ch.id::text,'actor',ch.actor,'at',ch.created_at,'action',ch.action,
+  'before',ch.before_data #- '{_asset,object_key}','after',ch.after_data #- '{_asset,object_key}',
+  'batchId',ch.batch_id,'reverses',ch.reverses);
+end $$;
+revoke all on function public.journal_change_detail(bigint) from public,anon,authenticated;
+grant execute on function public.journal_change_detail(bigint) to authenticated;
 -- The editor receives private metadata only after the same MFA check as the desk.
 create function public.journal_catalog() returns jsonb language plpgsql stable security definer set search_path='' as $$
 declare result jsonb;

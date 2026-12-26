@@ -12,7 +12,7 @@ export type Entry = {
 export type Feed = { characterId?: string; expiresAt?: string; character: Character; name: string; version: number; entries: Entry[] };
 export type Audience = { scope: "dm" | "selected" | "party"; to: Character[] };
 export type DeskItem = { id: string; title: string; body: string; kind: Kind; revision: number; audience: Audience; published: boolean; delivered: Character[]; read: Character[] };
-export type Change = { operation?: string; id: string; itemId: string; title: string; action: string; audience: Audience; revision: number; reversed: boolean };
+export type Change = { createdAt?: string; actor?: string; operation?: string; id: string; itemId: string; title: string; action: string; audience: Audience; revision: number; reversed: boolean };
 export type Desk = { characterIds?: Record<Character,string>; items: DeskItem[]; changes: Change[] };
 export interface JournalRepository {
   getFeed(viewer: Character): Feed;

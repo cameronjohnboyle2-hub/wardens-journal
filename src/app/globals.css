@@ -262,3 +262,7 @@ textarea { font:inherit; color:inherit; }
 .media-pan > div { min-width:100%; }
 .chapter-body { white-space:pre-wrap; }
 .detail-body, .observation p { white-space:pre-wrap; }
+
+.change-details { margin-block: .5rem; }
+.change-details summary { cursor: pointer; }
+.change-details pre { max-height: 24rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .8rem; }

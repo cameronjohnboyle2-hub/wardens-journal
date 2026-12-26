@@ -60,6 +60,11 @@ test('reviewed content writes, conflicts, imports and rollback are atomic and DM
     assert.equal(still.items.find(x=>x.id===a.id).doc.title,'Manual edit');
     assert.ok(still.items.some(x=>x.sourceKey==='s22.b' && !x.doc.archived));
     const history=(await scalar('select public.journal_desk()')).changes;
+    const detail=await scalar('select public.journal_change_detail($1)',[history[0].id]);
+    assert.ok(detail.at && detail.actor && detail.after);
+    await identity(db,'authenticated',player);
+    await assert.rejects(()=>scalar('select public.journal_change_detail($1)',[history[0].id]),/Unauthorized/);
+    await identity(db,'authenticated',dm,'aal2');
     const change=history.find(c=>c.operation==='edit' && c.itemId===a.id);
     await assert.rejects(()=>scalar("select public.journal_submit($1,'undo',null,null,null,array[]::text[],$2)",[req(),change.id]),/Conflict/);
     await scalar('select public.journal_document_undo($1,$2)',[req(),change.id]);

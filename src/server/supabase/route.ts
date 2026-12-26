@@ -82,6 +82,9 @@ export async function supabaseHandle(req:NextRequest, params:{path:string[]}, wr
       await rpc(client,"journal_document_undo",{req:uuid(body.requestId),change_id:body.changeId});
       return finish({ok:true});
     }
+    if(!write && path.length===3 && path[0]==="dm" && path[1]==="history" && /^\d+$/.test(path[2])) {
+      await dm(); return finish(await rpc(client,"journal_change_detail",{change_id:path[2]}));
+    }
     if(!write && route==="dm/imports") { await dm(); return finish(await rpc(client,"journal_batches")); }
     if(write && route==="dm/imports/stage") {
       await dm(); return finish(await stageImport(client,body.batch));

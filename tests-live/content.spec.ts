@@ -84,16 +84,21 @@ test("DM authoring, reviewed import, player isolation and private media on Supab
       await expect(a.getByRole("link",{name:tab,exact:true})).toHaveAttribute("aria-current","page");
       await shot(a,"player-"+tab.toLowerCase());
     }
+    console.log("Player screens captured; checking DM access.");
     expect((await one.request.get("/api/dm/catalog")).status()).toBe(401);
+    console.log("Opening entry editor.");
     await d.getByRole("button",{name:"Entries",exact:true}).click();
     await d.getByRole("button",{name:"New entry"}).click();
+    console.log("Entering synthetic document.");
     await d.getByLabel("Title",{exact:true}).fill("Synthetic private letter");
     await d.getByLabel("Player text").fill("A copper seal.");
     await d.getByLabel("Audience",{exact:true}).selectOption("selected");
     await d.getByLabel("Balasar",{exact:true}).check();
     await d.getByLabel("Published",{exact:true}).check();
+    console.log("Reviewing synthetic document.");
     await d.getByRole("button",{name:"Review save"}).click();
     await d.getByRole("button",{name:"Confirm save"}).click();
+    console.log("Waiting for document save.");
     await expect(d.getByText("Entry saved.")).toBeVisible();
     await shot(d,"dm-editor");
     const catalog=await (await dm.request.get("/api/dm/catalog")).json();
@@ -145,5 +150,5 @@ test("DM authoring, reviewed import, player isolation and private media on Supab
     await d.getByLabel("Read-only player preview").selectOption("balasar");
     await expect(d.locator(".preview-window").getByRole("heading",{name:"Balasar’s Journal"})).toBeVisible();
     await shot(d,"dm-preview");
-  } finally {await Promise.all([dm.close(),one.close(),two.close(),second.close()]);}
+  } finally {await Promise.allSettled([dm.close(),one.close(),two.close(),second.close()]);}
 });
