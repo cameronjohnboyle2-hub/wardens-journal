@@ -29,4 +29,6 @@ Open [the journal](http://127.0.0.1:3000) and [the DM desk](http://127.0.0.1:300
 
 Imports support persistent partial review, per-entry audiences, revision conflicts and application rollback. Sessions support integer parts such as 7.1 and 7.10. See the [import guide](docs/imports.md) for the format and confirmation workflow.
 
+See the [revision screenshots](docs/screenshots/revision/) for the current import, DM and player screens.
+
 The example campaign and screen captures use development fixtures. Keep real campaign material, unpublished artwork and credentials outside Git. No hosting has been configured.
