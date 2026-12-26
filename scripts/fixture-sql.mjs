@@ -29,6 +29,7 @@ export function fixtureSql(data=fixture) {
   for(const i of data.items) for(const l of i.links??[]) {
     sql.push('insert into journal.links(origin,target) values ('+lit(uuid('item',i.id))+','+lit(uuid('item',l))+');');
   }
+  sql.push("select journal.bump('{}'::jsonb);");
   sql.push('commit;');
   return sql.join('\n');
 }

@@ -134,3 +134,51 @@ test('staged revisions reject competing and manual writes atomically',async()=>{
     assert.deepEqual((await apply(n.id,['test.new'])).conflicts,['test.new']);
   } finally {await db.close();}
 });
+
+test('private editorial edits leave player representations and ticks unchanged',async()=>{
+ const db=await database(), dm=randomUUID(), leaf=randomUUID(), grug=randomUUID();
+ const q=async(sql,args=[])=>Object.values((await db.query(sql,args)).rows[0])[0];
+ const uid=()=>randomUUID(), doc=(title,extra={})=>({kind:'thread',title,body:'A shared account',aliases:[],
+  links:[],audience:{scope:'party',to:[]},published:true,archived:false,shareable:false,...extra});
+ try {
+  await db.query('insert into auth.users values($1,false,now()),($2,true,now()),($3,true,now())',[dm,leaf,grug]);
+  await db.query('insert into journal.dms values($1)',[dm]);
+  await db.query("insert into journal.devices(user_id,character_id,expires_at) select case slug when 'leafland' then $1::uuid else $2::uuid end,id,now()+interval '1 day' from journal.characters where slug in ('leafland','grug')",[leaf,grug]);
+  const asDm=()=>identity(db,'authenticated',dm,'aal2');
+  const state=async(user)=>{await identity(db,'authenticated',user);return q('select public.journal_state()');};
+  await asDm();
+  const root=await q('select public.journal_save($1,null,null,$2)',[uid(),doc('Shared bridge')]);
+  const fact=await q('select public.journal_save($1,null,null,$2)',[uid(),doc('Private fact',{kind:'fact',parentId:root,shareable:true,audience:{scope:'selected',to:['leafland']}})]);
+  await identity(db,'authenticated',leaf);
+  await q('select public.journal_read($1,1)',[fact]);
+  const before=await state(leaf), other=await state(grug);
+  await asDm();
+  let entry=(await q('select public.journal_catalog()')).items.find(x=>x.id===fact);
+  for(const patch of [{note:'Private note'},{citation:'Private reference'}]) {
+   await q('select public.journal_save($1,$2,$3,$4)',[uid(),fact,entry.revision,{...entry.doc,...patch}]);
+   entry=(await q('select public.journal_catalog()')).items.find(x=>x.id===fact);
+   assert.deepEqual(await state(leaf),before);assert.deepEqual(await state(grug),other);await asDm();
+  }
+  const hidden=await q('select public.journal_save($1,null,null,$2)',[uid(),doc('Other secret',{audience:{scope:'selected',to:['grug']}})]);
+  assert.deepEqual(await state(leaf),before);
+  const shared=await q("select public.journal_submit($1,'share',$2,1,'party',array[]::text[])",[uid(),fact]);
+  assert.ok(shared);await asDm();
+  entry=(await q('select public.journal_catalog()')).items.find(x=>x.id===fact);
+  await q('select public.journal_save($1,$2,$3,$4)',[uid(),fact,entry.revision,{...entry.doc,body:'Changed visible text'}]);
+  let visible=await state(leaf);
+  assert.equal(visible.entries.find(x=>x.id===fact).unread,true);
+  const oldVersion=visible.entries.find(x=>x.id===fact).revision;
+  await asDm();
+  entry=(await q('select public.journal_catalog()')).items.find(x=>x.id===fact);
+  await q('select public.journal_asset($1,$2,$3,$4,$5,$6)',[uid(),fact,entry.revision,fact+'/'+uid(),'image/png','Seal']);
+  visible=await state(leaf);assert.ok(visible.entries.find(x=>x.id===fact).revision>oldVersion);
+  await asDm();entry=(await q('select public.journal_catalog()')).items.find(x=>x.id===fact);
+  await q("select public.journal_submit($1,'reveal',$2,$3,'dm',array[]::text[])",[uid(),fact,entry.revision]);
+  assert.ok(!(await state(leaf)).entries.some(x=>x.id===fact));
+  await asDm();entry=(await q('select public.journal_catalog()')).items.find(x=>x.id===fact);
+  await q("select public.journal_submit($1,'reveal',$2,$3,'selected',array['leafland'])",[uid(),fact,entry.revision]);
+  assert.ok((await state(leaf)).entries.find(x=>x.id===fact).revision>oldVersion);
+  await asDm();assert.ok((await q('select public.journal_desk()')).changes.filter(x=>x.itemId===fact).length>=5);
+  assert.ok(hidden);
+ } finally {await db.close();}
+});

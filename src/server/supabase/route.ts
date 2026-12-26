@@ -200,6 +200,7 @@ export async function supabaseHandle(req:NextRequest, params:{path:string[]}, wr
         if(!["image/png","image/jpeg","image/webp","application/pdf"].includes(file.mime)) throw new JournalError(404,"This entry is unavailable.");
         return apply(await streamAsset(file.key,file.mime,req.headers.get("range")));
       }
+      // Read and share requests carry the visible revision, validated in the database.
       if(write && path[2]==="read") {
         await rpc(client,"journal_read",{item:id,expected:rev(body.revision)}); return finish({ok:true});
       }

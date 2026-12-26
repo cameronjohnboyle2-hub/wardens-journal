@@ -61,7 +61,7 @@ test('migration, projections, permissions and transactional changes', async () =
     assert.equal(read.entries.find(e=>e.id===item('note')).unread,false);
     await identity(db,'authenticated',grug);
     const g=await scalar('select public.journal_state()');
-    assert.equal(g.version,0);
+    assert.equal(g.version,initial.version);
     assert.ok(!JSON.stringify(g).includes('Silver fern'));
     await identity(db,'authenticated',leaf);
     const request=uid();

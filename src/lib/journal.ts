@@ -4,9 +4,11 @@ export const names: Record<Character, string> = {
   leafland: "Leafland", grug: "Grug", galador: "Galador", balasar: "Balasar",
 };
 export type Kind = "thread" | "fact" | "creature" | "person" | "place" | "map" | "marker" | "memory" | "chapter" | "session" | "faction" | "handout";
+// Player-visible revision numbers are scoped to a character and entry.
+export type VisibleRevision = number;
 export type Entry = {
   id: string; parentId: string | null; kind: Kind; title: string; body: string;
-  aliases: string[]; session: number | null; links: string[]; revision: number;
+  aliases: string[]; session: number | null; links: string[]; revision: VisibleRevision;
   unread: boolean; canShare: boolean; assetAlt: string | null; hasFile?: boolean; fileType?: string | null;
 };
 export type Feed = { characterId?: string; expiresAt?: string; character: Character; name: string; version: number; entries: Entry[] };
