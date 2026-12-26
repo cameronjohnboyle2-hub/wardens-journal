@@ -18,6 +18,7 @@ export async function database() {
     create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
   `);
   await db.exec(await readFile(new URL('../supabase/migrations/202610010001_journal.sql',import.meta.url),'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/202610010002_content_workflow.sql',import.meta.url),'utf8'));
   return db;
 }
 export async function identity(db, role, sub, aal='aal1') {
