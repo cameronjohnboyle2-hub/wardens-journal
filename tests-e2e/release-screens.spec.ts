@@ -89,3 +89,34 @@ test("synthetic DM studio screen review with isolated API stubs",async({browser}
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
   } finally {await context.close();}
 });
+
+test("DM editor reviews a character-specific observation before saving",async({browser})=>{
+  const context=await browser.newContext({viewport:{width:1440,height:1000}});
+  context.setDefaultTimeout(10000);
+  const page=await context.newPage();
+  let saved:unknown=null;
+  try {
+    await page.route("**/api/**",async route=>{
+      const path=new URL(route.request().url()).pathname.slice(5);
+      let data:unknown=undefined;
+      if(path==="dm/documents") {saved=route.request().postDataJSON();data={id};}
+      else if(path==="dm/catalog") data=saved?{items:[{id,revision:1,sourceKey:"manual:test",
+        doc:(saved as {doc:unknown}).doc,hasAsset:false,assetAlt:null}],operations:{}}:catalog;
+      else data=({session:{session:{role:"dm"},mode:"supabase"},"dm/desk":desk,
+        "dm/preview/leafland":feed,"dm/characters":[]})[path]??{};
+      await route.fulfill({status:200,contentType:"application/json",body:JSON.stringify(data)});
+    });
+    await page.goto("/dm");
+    await page.getByRole("button",{name:"Entries",exact:true}).click();
+    await page.getByRole("button",{name:"New entry"}).click();
+    await page.getByLabel("Title",{exact:true}).fill("Synthetic private letter");
+    await page.getByLabel("Player text").fill("A copper seal.");
+    await page.getByLabel("Audience",{exact:true}).selectOption("selected");
+    await page.getByLabel("Balasar",{exact:true}).check();
+    await page.getByLabel("Published",{exact:true}).check();
+    await page.getByRole("button",{name:"Review save"}).click();
+    await page.getByRole("button",{name:"Confirm save"}).click();
+    await expect(page.getByText("Entry saved.")).toBeVisible();
+    expect(saved).toMatchObject({doc:{title:"Synthetic private letter",audience:{scope:"selected",to:["balasar"]},published:true}});
+  } finally {await context.close();}
+});

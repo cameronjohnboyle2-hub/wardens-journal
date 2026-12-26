@@ -8,7 +8,7 @@ import { blankDocument, kinds, parseImport, type BatchReview, type Catalog, type
 const message=(e:unknown)=>e instanceof Error?e.message:"The request could not be completed.";
 function AudienceFields({value,onChange,disabled=false}:{value:Audience;onChange:(a:Audience)=>void;disabled?:boolean}) {
   return <fieldset disabled={disabled} className="audience-fields"><legend>Visibility</legend>
-    <label>Audience<select value={value.scope} onChange={e=>onChange({scope:e.target.value as Audience["scope"],to:[]})}>
+    <label>Audience<select aria-label="Audience" value={value.scope} onChange={e=>onChange({scope:e.target.value as Audience["scope"],to:[]})}>
       <option value="dm">DM only</option><option value="selected">Selected characters</option><option value="party">Entire party</option>
     </select></label>
     {value.scope==="selected" && <div className="recipient-grid">{characters.map(c=><label className="check-label" key={c}>
