@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { formatSession, sessionOf } from "@/lib/session";
 import { api, ApiError } from "@/lib/client";
 import { characters, names, type Audience, type Kind } from "@/lib/journal";
 import { blankDocument, kinds, parseImport, type BatchReview, type Catalog, type CatalogItem,
@@ -93,8 +94,11 @@ function EntryEditor({onChanged,onDirtyChange}:{onChanged:()=>void;onDirtyChange
       <form onSubmit={e=>{e.preventDefault();setReview(true);}}>
         <div className="form-grid">
           <label>Kind<select value={doc.kind} onChange={e=>patch({kind:e.target.value as Kind})}>{kinds.map(k=><option key={k} value={k}>{k}</option>)}</select></label>
-          <label>Session number<input type="number" min="1" value={doc.session??""} onChange={e=>patch({session:e.target.value?Number(e.target.value):null})}/></label>
+          <label>Session number<input type="number" min="1" step="1" value={doc.session??""} onChange={e=>patch({session:e.target.value?Number(e.target.value):null})}/></label>
+          <label>Session part<input type="number" min="0" step="1" disabled={!doc.session} value={doc.sessionPart||""} placeholder="Regular session" onChange={e=>patch({sessionPart:Number(e.target.value)})}/></label>
+          <label>Session title<input maxLength={200} disabled={!doc.session} value={doc.sessionTitle??""} onChange={e=>patch({sessionTitle:e.target.value||null})}/></label>
         </div>
+        {doc.session && <p className="studio-meta">Preview · {formatSession(sessionOf(doc))}</p>}
         <label>Title<input required maxLength={200} value={doc.title} onChange={e=>patch({title:e.target.value})}/></label>
         <label>Player text<textarea rows={6} maxLength={100000} value={doc.body} onChange={e=>patch({body:e.target.value})}/></label>
         <label>Aliases, one per line<textarea rows={2} value={doc.aliases.join("\n")} onChange={e=>patch({aliases:e.target.value.split("\n")})}/></label>

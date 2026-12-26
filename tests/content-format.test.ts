@@ -23,3 +23,17 @@ test("reject ambiguous or unsafe import structure",()=>{
   assert.throws(()=>parseDocument({...blankDocument(),title:"Test",shareable:true}),/child/);
   assert.throws(()=>parseDocument({...blankDocument(),title:"Test",html:"<script>"}),/unknown field/);
 });
+
+import { parseSession, canonicalSession, compareSessions, formatSession } from "../src/lib/session";
+import { searchEntries, type Entry } from "../src/lib/journal";
+test("session parts are integers and equivalent inputs normalize",()=>{
+  assert.equal(canonicalSession(7),7);
+  assert.deepEqual(canonicalSession("7.1"),canonicalSession({number:7,part:1}));
+  assert.notDeepEqual(parseSession("7.1"),parseSession("7.10"));
+  assert.throws(()=>parseSession(7.1),/string.*object/);
+  const values=["10.1","7.10","8","7.2","10","7.1","7"].map(parseSession).sort(compareSessions);
+  assert.deepEqual(values.map(formatSession),["Session 7","Session 7.1","Session 7.2","Session 7.10","Session 8","Session 10","Session 10.1"]);
+  assert.equal(formatSession(parseSession({number:7,part:1,title:"Mini"})),"Session 7.1 · Mini");
+  const entries=[1,10].map(part=>({id:String(part),title:"Account",body:"",aliases:[],session:7,sessionPart:part} as unknown as Entry));
+  assert.deepEqual(searchEntries(entries,"7.1").map(e=>e.id),["1"]);
+});

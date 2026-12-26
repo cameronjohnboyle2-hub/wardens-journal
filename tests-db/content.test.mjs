@@ -223,3 +223,28 @@ test('partial imports retain pending entries, retry safely and roll back atomica
     assert.deepEqual((await apply(dep.id,req(),['s30.child'])).dependencies,[{key:'s30.child',missing:['s30.absent']}]);
   } finally {await db.close();}
 });
+
+test('session parts survive publication, ordering and undo',async()=>{
+  const db=await database(), dm=randomUUID(), player=randomUUID(), req=()=>randomUUID();
+  const q=async(sql,args=[])=>Object.values((await db.query(sql,args)).rows[0])[0];
+  try {
+    await db.exec(fixtureSql());
+    await db.query('insert into auth.users values($1,false,now()),($2,true,now())',[dm,player]);
+    await db.query('insert into journal.dms values($1)',[dm]);
+    await db.query("insert into journal.devices(user_id,character_id,expires_at) select $1,id,now()+interval '1 day' from journal.characters where slug='leafland'",[player]);
+    await identity(db,'authenticated',dm,'aal2');
+    const base={kind:'session',body:'Synthetic session',aliases:[],links:[],published:true,archived:false,audience:{scope:'party',to:[]}};
+    const sessions=[7,{number:7,part:1,title:'Mini'},'7.2','7.10',8,10,'10.1'];
+    const ids=[];
+    for(const session of sessions) ids.push(await q('select public.journal_save($1,null,null,$2)',[req(),{...base,title:String(session),session}]));
+    const original=await q('select public.journal_document($1)',[ids[1]]);
+    await q('select public.journal_save($1,$2,$3,$4)',[req(),ids[1],original.revision,{...base,title:'Mini',session:{number:7,part:1,title:'Revised'}}]);
+    const change=(await q('select public.journal_desk()')).changes[0];
+    await q('select public.journal_document_undo($1,$2)',[req(),change.id]);
+    const restored=await q('select public.journal_document($1)',[ids[1]]);
+    assert.equal(restored.session_title,'Mini');assert.equal(restored.session_part,1);
+    await identity(db,'authenticated',player);
+    const state=await q('select public.journal_state()');
+    assert.deepEqual(state.entries.filter(e=>ids.includes(e.id)).map(e=>[e.session,e.sessionPart]),[[10,1],[10,0],[8,0],[7,10],[7,2],[7,1],[7,0]]);
+  } finally {await db.close();}
+});

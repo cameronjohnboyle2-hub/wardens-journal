@@ -3,6 +3,7 @@ import { useState } from "react";
 import { ChapterReader, MediaViewer } from "./MediaViewer";
 import { HeroArt, Icon, Vignette, LandscapeArt } from "./Art";
 import type { Entry, Feed, Kind } from "@/lib/journal";
+import { compareSessions, formatSession, sessionOf, type SessionInfo } from "@/lib/session";
 import { searchEntries } from "@/lib/journal";
 
 export const tabs = [
@@ -32,7 +33,7 @@ export function JournalFrame({ children, character = "leafland", nav, toolbar }:
     <div className="page-content">{toolbar}{children}</div>{nav}
   </div>;
 }
-const order = (a: Entry,b: Entry) => (b.session ?? 0)-(a.session ?? 0) || a.title.localeCompare(b.title) || a.id.localeCompare(b.id);
+const order = (a: Entry,b: Entry) => compareSessions(sessionOf(b),sessionOf(a)) || a.title.localeCompare(b.title) || a.id.localeCompare(b.id);
 const labels: Record<Kind,string> = {
   thread:"Threads", fact:"Observations", creature:"Creatures", person:"People", place:"Places",
   handout:"Handouts", faction:"Factions", map:"Maps", marker:"Map notes", memory:"Memories", chapter:"Chapters", session:"Sessions",
@@ -71,7 +72,7 @@ function Detail({ entry, feed, go, onShare, readOnly, previewCharacter, position
   const [confirm, setConfirm] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const children = feed.entries.filter(e=>e.parentId===entry.id).sort((a,b)=>(a.session??0)-(b.session??0)||a.title.localeCompare(b.title));
+  const children = feed.entries.filter(e=>e.parentId===entry.id).sort((a,b)=>compareSessions(sessionOf(a),sessionOf(b))||a.title.localeCompare(b.title));
   const links = [...new Set([...entry.links, ...(entry.parentId ? [entry.parentId] : [])])].flatMap(id=>feed.entries.filter(e=>e.id===id));
   async function share(e: Entry) {
     if (!onShare) return;
@@ -87,12 +88,12 @@ function Detail({ entry, feed, go, onShare, readOnly, previewCharacter, position
       entry.kind === "map" ? <MediaViewer alt={"Map view for "+entry.title}><MapView entry={entry} markers={children.filter(e=>e.kind==="marker")}/></MediaViewer> :
       entry.kind === "thread" && /lost expedition/i.test(entry.title) ? <MediaViewer alt="Illustrated mountain gate"><LandscapeArt/></MediaViewer> :
       entry.kind !== "chapter" && <div className="detail-art"><Vignette kind={entry.kind} title={entry.title}/></div>}
-    {entry.session && <p className="session-label">Session {entry.session}</p>}
+    {entry.session && <p className="session-label">{formatSession(sessionOf(entry))}</p>}
     {entry.body && (entry.kind==="chapter" ? <ChapterReader key={entry.id} id={entry.id} body={entry.body} positions={positions}/> : <p className="detail-body">{entry.body}</p>)}
     {!!entry.aliases.length && <p className="aliases">Also known as {entry.aliases.join(", ")}</p>}
     {children.some(e=>e.kind!=="marker") && <section><h2>{entry.kind==="thread" ? "Your observations" : "Notes"}</h2>
       {children.filter(e=>e.kind!=="marker").map(e=><div className="observation" key={e.id}>
-        {e.session && <small>Session {e.session}</small>}<p>{e.body || e.title}</p>
+        {e.session && <small>{formatSession(sessionOf(e))}</small>}<p>{e.body || e.title}</p>
         {!readOnly && e.canShare && onShare && (confirm===e.id ? <div className="confirm-share">
           <p>Share this fact with the party?</p><blockquote>{e.body || e.title}</blockquote>
           <button disabled={busy} onClick={()=>share(e)}>Confirm share</button> <button onClick={()=>setConfirm(null)}>Cancel</button>
@@ -116,13 +117,13 @@ export function JournalScreen(props: Props) {
   const detailId = path.startsWith("/threads/") || path.startsWith("/entry/") ? decodeURIComponent(path.split("/").at(-1) ?? "") : null;
   const detail = detailId ? feed.entries.find(e=>e.id===detailId) : undefined;
   // A private observation moves a story up only for characters who saw it.
-  const latest = new Map<string, number>();
+  const latest = new Map<string, SessionInfo|null>();
   for (const e of feed.entries) {
     const key = e.parentId ?? e.id;
-    latest.set(key, Math.max(latest.get(key) ?? 0, e.session ?? 0));
+    if(compareSessions(sessionOf(e),latest.get(key)??null)>0) latest.set(key,sessionOf(e));
   }
   const roots = feed.entries.filter(e=>!e.parentId).sort((a,b)=>
-    (latest.get(b.id) ?? 0) - (latest.get(a.id) ?? 0) ||
+    compareSessions(latest.get(b.id)??null,latest.get(a.id)??null) ||
     a.title.localeCompare(b.title) || a.id.localeCompare(b.id));
   const isSearch = path === "/search";
   const title = path==="/" ? feed.name+"’s Journal" : tabs.find(t=>t.path===path)?.label ?? (isSearch ? "Search" : "Journal");
@@ -148,7 +149,7 @@ export function JournalScreen(props: Props) {
     for (const e of roots) if(picks.length<3 && !picks.includes(e)) picks.push(e);
     content = <><HeroArt character={feed.character}/>
       {(place || session) && <div className="location">
-        {session && <em>Session {session.session ?? session.title}</em>}
+        {session && <em>{formatSession(sessionOf(session)) || session.title}</em>}
         {place && <strong>{place.title}</strong>}
       </div>}
       <section><h2>Recent entries</h2><Rows entries={picks} go={go} compact/></section>

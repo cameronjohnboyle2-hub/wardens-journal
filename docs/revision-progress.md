@@ -6,8 +6,8 @@ Base review commit `eec1d218df5df9447f82f40115ad2a5b8572661d`. Work continues on
 | --- | --- | --- |
 | 1. Staged import snapshots | Pushed `335e3a4041fa870ede83d8a982c9df98e12282cc` | Local database regression tests passed |
 | 2. Player revisions | Pushed `681e09ea91b457ba0172c4b9927d45e42aefe249` | Local database and permission tests passed |
-| 3. Partial imports | Implemented, awaiting push | Local database tests passed, including 30-entry incremental application and rollback |
-| 4. Session numbering | Pending | |
+| 3. Partial imports | Pushed `10a214832a83f1b9132941c232b31dedb11840c8` | Local database tests passed, including 30-entry incremental application and rollback |
+| 4. Session numbering | Implemented, awaiting push | Local tests in progress |
 | 5. Import review | Pending | |
 
 Record pushed SHAs and Actions results at each checkpoint. Final verification must run against the final PR head.

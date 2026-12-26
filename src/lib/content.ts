@@ -1,9 +1,10 @@
+import { canonicalSession, parseSession, type SessionValue } from "./session";
 import { characters, type Audience, type Kind } from "./journal";
 
 export const kinds = ["thread","person","creature","place","faction","session","fact","memory","chapter","map","marker","handout"] as const;
 export type ContentDocument = {
   parentId: string | null; kind: Kind; title: string; body: string; aliases: string[];
-  session: number | null; links: string[]; audience: Audience; published: boolean; archived: boolean;
+  session: number | null; sessionPart?:number; sessionTitle?:string|null; links: string[]; audience: Audience; published: boolean; archived: boolean;
   shareable: boolean; citation: string; note: string;
 };
 export type CatalogItem = {
@@ -14,7 +15,7 @@ export type ImportEntry = {
   sourceKey: string; parentKey: string | null; kind: Kind; title: string; body: string;
   aliases: string[]; linkKeys: string[]; citation: string; note: string; shareable: boolean;
 };
-export type ImportBatch = { version: 1; session: number; entries: ImportEntry[] };
+export type ImportBatch = { version: 1; session: Exclude<SessionValue,null>; entries: ImportEntry[] };
 export type BatchReview = {
   id: string; applied: boolean; rolledBack: boolean; restageRequired?: boolean;
   status?: "staged"|"partially_applied"|"completed"|"partially_rolled_back"|"rolled_back";
@@ -60,7 +61,7 @@ function bool(v:unknown,label:string):boolean {
 }
 export function parseDocument(value:unknown):ContentDocument {
   const o=object(value,"Entry");
-  fields(o,["parentId","kind","title","body","aliases","session","links","audience","published","archived","shareable","citation","note"],"Entry");
+  fields(o,["parentId","kind","title","body","aliases","session","sessionPart","sessionTitle","links","audience","published","archived","shareable","citation","note"],"Entry");
   const parentId=o.parentId==null?null:text(o.parentId,"Parent",36,true);
   const links=strings(o.links,"Links",100,36);
   if((parentId && !uuidPattern.test(parentId)) || links.some(x=>!uuidPattern.test(x))) throw Error("Invalid entry reference.");
@@ -70,18 +71,22 @@ export function parseDocument(value:unknown):ContentDocument {
   if(!["dm","selected","party"].includes(String(a.scope)) ||
     to.some(c=>!(characters as readonly string[]).includes(c)) || (a.scope==="selected")!==(to.length>0))
     throw Error("Choose a valid audience and recipients.");
-  const session=o.session==null?null:o.session;
-  if(session!==null && (!Number.isSafeInteger(session) || Number(session)<1)) throw Error("Session must be a positive number.");
+  const session=parseSession(o.session);
+  if((o.sessionPart!==undefined || o.sessionTitle!==undefined) && session) {
+    const extra=parseSession({number:session.number,part:o.sessionPart??session.part,title:o.sessionTitle??session.title});
+    if(extra) Object.assign(session,extra);
+  }
   const k=kind(o.kind), shareable=bool(o.shareable,"Shareable");
   if(shareable && (k!=="fact" || !parentId)) throw Error("Only child observations can be shared.");
   return {parentId,kind:k,title:text(o.title,"Title",200,true),body:text(o.body,"Body",100000),
-    aliases:strings(o.aliases,"Aliases",30,200),session:session as number|null,links,
+    aliases:strings(o.aliases,"Aliases",30,200),session:session?.number??null,sessionPart:session?.part??0,sessionTitle:session?.title??null,links,
     audience:{scope:a.scope as Audience["scope"],to:to as Audience["to"]},published:bool(o.published,"Published"),
     archived:bool(o.archived,"Archived"),shareable,citation:text(o.citation,"Citation",2000),note:text(o.note,"DM note",10000)};
 }
 export function parseImport(value:unknown):ImportBatch {
   const o=object(value,"Batch"); fields(o,["version","session","entries"],"Batch");
-  if(o.version!==1 || !Number.isSafeInteger(o.session) || Number(o.session)<1) throw Error("Use version 1 and a positive session number.");
+  if(o.version!==1) throw Error("Use version 1.");
+  const session=canonicalSession(o.session);
   if(!Array.isArray(o.entries) || !o.entries.length || o.entries.length>200) throw Error("Include 1–200 entries.");
   const entries=o.entries.map((v,index):ImportEntry=>{
     try {
@@ -102,5 +107,5 @@ export function parseImport(value:unknown):ImportBatch {
   if(keys.size!==entries.length) throw Error("Source keys must be unique within a batch.");
   for(const e of entries) if(e.parentKey && entries.find(p=>p.sourceKey===e.parentKey)?.parentKey)
     throw Error("Only one level of child entries is supported: "+e.sourceKey);
-  return {version:1,session:Number(o.session),entries:entries.sort((a,b)=>a.sourceKey.localeCompare(b.sourceKey))};
+  return {version:1,session,entries:entries.sort((a,b)=>a.sourceKey.localeCompare(b.sourceKey))};
 }

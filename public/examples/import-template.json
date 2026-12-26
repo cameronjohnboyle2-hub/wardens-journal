@@ -1,6 +1,10 @@
 {
   "version": 1,
-  "session": 1,
+  "session": {
+    "number": 7,
+    "part": 1,
+    "title": "Mini"
+  },
   "entries": [
     {
       "sourceKey": "session-01.example-thread",

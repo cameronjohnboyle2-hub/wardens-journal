@@ -9,8 +9,10 @@ A batch is a JSON object with exactly three fields.
 | Field | Meaning |
 | --- | --- |
 | `version` | Integer `1` |
-| `session` | Positive session number applied to every entry |
+| `session` | Positive integer, string such as `"7.1"`, or object such as `{"number":7,"part":1,"title":"Mini"}` |
 | `entries` | 1–200 entries, within the 2 MB normalized batch limit |
+
+Session parts are nonnegative integers. Part zero is a regular session. Use a string or object for a part because fractional JSON numbers cannot distinguish 7.1 from 7.10. Titles are optional. Sessions sort by number, then part.
 
 Each entry requires a stable `sourceKey`, `kind` and `title`. Keys use lowercase letters, digits, dots, underscores, colons and hyphens, start with a letter or digit, and have at most 120 characters. Keep the same key when revising the same entry. Assign a new key for a genuinely new entry.
 
