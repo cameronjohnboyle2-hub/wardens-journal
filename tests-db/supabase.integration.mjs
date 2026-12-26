@@ -77,17 +77,16 @@ async function subscribe(c,characterId) {
   return {events,wait:async label=>{
     const after=await version();
     assert.ok(after>before,label+' failed to advance the player counter');
+    const deadline=Date.now()+30000;
+    while(!events.some(e=>Number(e.new.version)===after) && Date.now()<deadline)
+      await new Promise(resolve=>setTimeout(resolve,25));
+    assert.ok(events.some(e=>Number(e.new.version)===after),label+' Realtime tick timed out');
     console.log(label+' committed and visible to player');
-    if(!events.length) await new Promise((resolve,reject)=>{
-    const timer=setTimeout(()=>reject(Error(label+' Realtime tick timed out')),30000);
-    receive=()=>{clearTimeout(timer);resolve();};
-    });
-    assert.ok(events.some(e=>Number(e.new.version)===after));
   },close:()=>c.removeChannel(channel)};
 }
 let pinsOwned=false;
 const subscriptions=[];
-const users=[], root=randomUUID(), child=randomUUID(), object='test/'+randomUUID()+'.png';
+const users=[], root=randomUUID(), child=randomUUID(), benchmark=randomUUID(), object='test/'+randomUUID()+'.png';
 const char=await db.connect().then(()=>db.query("select id,slug from journal.characters where active")).then(r=>Object.fromEntries(r.rows.map(x=>[x.slug,x.id])));
 const client=()=>createClient(url,key,options);
 async function call(c,name,args) {
@@ -174,6 +173,30 @@ try {
   assert.equal(range.status,206);
   assert.deepEqual(Buffer.from(await range.arrayBuffer()),bytes.subarray(0,8));
   assert.equal((await other('items/'+root+'/file')).status,404);
+  // Measure ten synthetic reveal-to-visible deliveries through Realtime and the HTTP projection.
+  await db.query("insert into journal.items(id,source_key,kind,title,audience,published_at) values($1,$2,'thread','Delivery timing fixture','dm',now())",[benchmark,'test:'+benchmark]);
+  const timings=[];
+  async function awaitTickAfter(count) {
+    const deadline=Date.now()+15000;
+    while(again.events.length<=count && Date.now()<deadline) await new Promise(resolve=>setTimeout(resolve,25));
+    assert.ok(again.events.length>count,'Delivery tick timed out');
+  }
+  let benchmarkRevision=1;
+  for(let i=0;i<10;i++) {
+    const before=again.events.length, started=performance.now();
+    await call(dm,'journal_submit',{req:randomUUID(),op:'reveal',item:benchmark,expected:benchmarkRevision++,scope:'selected',slugs:['leafland']});
+    await awaitTickAfter(before);
+    const projection=await (await http('journal')).json();
+    assert.ok(projection.entries.some(e=>e.id===benchmark),'Revealed item missing from projection');
+    timings.push(Math.round(performance.now()-started));
+    const withdrawal=again.events.length;
+    await call(dm,'journal_submit',{req:randomUUID(),op:'reveal',item:benchmark,expected:benchmarkRevision++,scope:'dm',slugs:[]});
+    await awaitTickAfter(withdrawal);
+    assert.ok(!(await (await http('journal')).json()).entries.some(e=>e.id===benchmark),'Withdrawn item remains visible');
+  }
+  const sorted=timings.slice().sort((a,b)=>a-b);
+  console.log('Ten reveal-to-visible trials (ms): '+timings.join(', ')+'; median '+((sorted[4]+sorted[5])/2));
+
   assert.equal((await call(a.c,'journal_file',{item:root})).key,object);
   await denied(b.c,'journal_file',{item:root});
   assert.ok((await call(a.c,'journal_state')).entries.some(e=>e.id===child));
@@ -228,8 +251,10 @@ try {
   await db.query('delete from journal.reads where item_id=any($1::uuid[])',[[root,child]]);
   await db.query('delete from journal.changes where actor=any($1::uuid[])',[users]);
   await db.query('delete from journal.assets where item_id=$1',[root]);
+  await db.query('delete from journal.player_item_versions where item_id=any($1::uuid[])',[[root,child,benchmark]]);
   await db.query('delete from journal.items where id=$1',[child]);
   await db.query('delete from journal.items where id=$1',[root]);
+  await db.query('delete from journal.items where id=$1',[benchmark]);
   await admin.storage.from('journal-private').remove([object]);
   for(const id of users) await admin.auth.admin.deleteUser(id);
   await db.end();

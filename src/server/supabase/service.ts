@@ -99,7 +99,7 @@ export async function streamAsset(key:string,mime:string,range:string|null) {
   });
   if(!response.ok || !response.body) throw new JournalError(404,"This entry is unavailable.");
   const headers=new Headers({"Cache-Control":"private, no-store, max-age=0","Content-Type":mime,
-    "Content-Disposition":"inline","X-Content-Type-Options":"nosniff","Vary":"Cookie"});
+    "Content-Disposition":mime==="application/pdf"?"attachment":"inline","Content-Security-Policy":"default-src 'none'; sandbox","X-Content-Type-Options":"nosniff","Vary":"Cookie"});
   for(const name of ["Content-Length","Content-Range","Accept-Ranges"]) {
     const value=response.headers.get(name); if(value) headers.set(name,value);
   }

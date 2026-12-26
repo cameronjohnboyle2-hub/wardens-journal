@@ -18,6 +18,21 @@ export async function database() {
     create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
   `);
   await db.exec(await readFile(new URL('../supabase/migrations/202610010001_journal.sql',import.meta.url),'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/202610010002_content_workflow.sql',import.meta.url),'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/202610010003_import_snapshots.sql',import.meta.url),'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/202610010004_player_revisions.sql',import.meta.url),'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/202610010005_partial_imports.sql',import.meta.url),'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/202610010006_session_numbering.sql',import.meta.url),'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/202610010007_import_review.sql',import.meta.url),'utf8'));
+  // Test helpers exercise the same confirmation boundary as the UI.
+  await db.exec(`
+    create function public.test_import_apply(batch uuid,req uuid,selection jsonb) returns jsonb
+    language sql as $$ select public.journal_import_confirmed(batch,req,selection,public.journal_import_plan(batch,selection)->>'token') $$;
+    create function public.test_batch_apply(batch uuid,keys text[],publish boolean,scope text,slugs text[]) returns jsonb
+    language sql as $$ select public.test_import_apply(batch,gen_random_uuid(),coalesce((select jsonb_agg(jsonb_build_object(
+     'key',k,'publish',publish,'audience',jsonb_build_object('scope',scope,'to',to_jsonb(slugs)),'allowBroaden',true))
+     from unnest(keys) k),'[]')) $$;
+  `);
   return db;
 }
 export async function identity(db, role, sub, aal='aal1') {

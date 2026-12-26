@@ -1,7 +1,9 @@
 "use client";
 import { useState } from "react";
+import { ChapterReader, MediaViewer } from "./MediaViewer";
 import { HeroArt, Icon, Vignette, LandscapeArt } from "./Art";
 import type { Entry, Feed, Kind } from "@/lib/journal";
+import { compareSessions, formatSession, sessionOf, type SessionInfo } from "@/lib/session";
 import { searchEntries } from "@/lib/journal";
 
 export const tabs = [
@@ -31,10 +33,10 @@ export function JournalFrame({ children, character = "leafland", nav, toolbar }:
     <div className="page-content">{toolbar}{children}</div>{nav}
   </div>;
 }
-const order = (a: Entry,b: Entry) => (b.session ?? 0)-(a.session ?? 0) || a.title.localeCompare(b.title) || a.id.localeCompare(b.id);
+const order = (a: Entry,b: Entry) => compareSessions(sessionOf(b),sessionOf(a)) || a.title.localeCompare(b.title) || a.id.localeCompare(b.id);
 const labels: Record<Kind,string> = {
   thread:"Threads", fact:"Observations", creature:"Creatures", person:"People", place:"Places",
-  faction:"Factions", map:"Maps", marker:"Map notes", memory:"Memories", chapter:"Chapters", session:"Sessions",
+  handout:"Handouts", faction:"Factions", map:"Maps", marker:"Map notes", memory:"Memories", chapter:"Chapters", session:"Sessions",
 };
 function Row({ entry, go, compact = false }: { entry: Entry; go: Props["go"]; compact?: boolean }) {
   return <NavLink to={entryPath(entry)} go={go} className={"illustrated-row"+(compact ? " compact" : "")} id={"row-"+entry.id}>
@@ -66,11 +68,11 @@ function MapView({ entry, markers }: { entry: Entry; markers: Entry[] }) {
     {markers.length>0 && <><h3>Map notes</h3><ul>{markers.map(m=><li key={m.id}>{m.title}{m.body && " — "+m.body}</li>)}</ul></>}
   </section>;
 }
-function Detail({ entry, feed, go, onShare, readOnly, previewCharacter }: { entry: Entry; feed: Feed } & Pick<Props,"go"|"onShare"|"readOnly"|"previewCharacter">) {
+function Detail({ entry, feed, go, onShare, readOnly, previewCharacter, positions }: { entry: Entry; feed: Feed; positions: Map<string,number> } & Pick<Props,"go"|"onShare"|"readOnly"|"previewCharacter">) {
   const [confirm, setConfirm] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const children = feed.entries.filter(e=>e.parentId===entry.id).sort((a,b)=>(a.session??0)-(b.session??0)||a.title.localeCompare(b.title));
+  const children = feed.entries.filter(e=>e.parentId===entry.id).sort((a,b)=>compareSessions(sessionOf(a),sessionOf(b))||a.title.localeCompare(b.title));
   const links = [...new Set([...entry.links, ...(entry.parentId ? [entry.parentId] : [])])].flatMap(id=>feed.entries.filter(e=>e.id===id));
   async function share(e: Entry) {
     if (!onShare) return;
@@ -80,15 +82,18 @@ function Detail({ entry, feed, go, onShare, readOnly, previewCharacter }: { entr
   }
   return <article className="detail">
     <h1>{entry.title}</h1>
-    {entry.kind === "map" ? <MapView entry={entry} markers={children.filter(e=>e.kind==="marker")}/> :
-      entry.kind === "thread" && /lost expedition/i.test(entry.title) ? <LandscapeArt/> : entry.kind !== "chapter" && <div className="detail-art"><Vignette kind={entry.kind} title={entry.title}/></div>}
-    {entry.session && <p className="session-label">Session {entry.session}</p>}
-    {entry.body && <p className={entry.kind==="chapter" ? "chapter-body" : "detail-body"}>{entry.body}</p>}
-    {entry.assetAlt && <p><a href={previewCharacter?"/api/dm/preview/"+previewCharacter+"/"+encodeURIComponent(entry.id)+"/file":"/api/items/"+encodeURIComponent(entry.id)+"/file"} target="_blank" rel="noreferrer">Open attachment · {entry.assetAlt}</a></p>}
+    {entry.hasFile && entry.assetAlt ? <MediaViewer key={entry.id}
+      src={previewCharacter?"/api/dm/preview/"+previewCharacter+"/"+encodeURIComponent(entry.id)+"/file":"/api/items/"+encodeURIComponent(entry.id)+"/file"}
+      alt={entry.assetAlt} mime={entry.fileType??undefined}/> :
+      entry.kind === "map" ? <MediaViewer alt={"Map view for "+entry.title}><MapView entry={entry} markers={children.filter(e=>e.kind==="marker")}/></MediaViewer> :
+      entry.kind === "thread" && /lost expedition/i.test(entry.title) ? <MediaViewer alt="Illustrated mountain gate"><LandscapeArt/></MediaViewer> :
+      entry.kind !== "chapter" && <div className="detail-art"><Vignette kind={entry.kind} title={entry.title}/></div>}
+    {entry.session && <p className="session-label">{formatSession(sessionOf(entry))}</p>}
+    {entry.body && (entry.kind==="chapter" ? <ChapterReader key={entry.id} id={entry.id} body={entry.body} positions={positions}/> : <p className="detail-body">{entry.body}</p>)}
     {!!entry.aliases.length && <p className="aliases">Also known as {entry.aliases.join(", ")}</p>}
     {children.some(e=>e.kind!=="marker") && <section><h2>{entry.kind==="thread" ? "Your observations" : "Notes"}</h2>
       {children.filter(e=>e.kind!=="marker").map(e=><div className="observation" key={e.id}>
-        {e.session && <small>Session {e.session}</small>}<p>{e.body || e.title}</p>
+        {e.session && <small>{formatSession(sessionOf(e))}</small>}<p>{e.body || e.title}</p>
         {!readOnly && e.canShare && onShare && (confirm===e.id ? <div className="confirm-share">
           <p>Share this fact with the party?</p><blockquote>{e.body || e.title}</blockquote>
           <button disabled={busy} onClick={()=>share(e)}>Confirm share</button> <button onClick={()=>setConfirm(null)}>Cancel</button>
@@ -108,16 +113,17 @@ function Detail({ entry, feed, go, onShare, readOnly, previewCharacter }: { entr
 export function JournalScreen(props: Props) {
   const { feed, path, go, back, query, setQuery, switchCharacter, notice } = props;
   const [journalFilter, setJournalFilter] = useState("all");
+  const [readingPositions]=useState(()=>new Map<string,number>());
   const detailId = path.startsWith("/threads/") || path.startsWith("/entry/") ? decodeURIComponent(path.split("/").at(-1) ?? "") : null;
   const detail = detailId ? feed.entries.find(e=>e.id===detailId) : undefined;
   // A private observation moves a story up only for characters who saw it.
-  const latest = new Map<string, number>();
+  const latest = new Map<string, SessionInfo|null>();
   for (const e of feed.entries) {
     const key = e.parentId ?? e.id;
-    latest.set(key, Math.max(latest.get(key) ?? 0, e.session ?? 0));
+    if(compareSessions(sessionOf(e),latest.get(key)??null)>0) latest.set(key,sessionOf(e));
   }
   const roots = feed.entries.filter(e=>!e.parentId).sort((a,b)=>
-    (latest.get(b.id) ?? 0) - (latest.get(a.id) ?? 0) ||
+    compareSessions(latest.get(b.id)??null,latest.get(a.id)??null) ||
     a.title.localeCompare(b.title) || a.id.localeCompare(b.id));
   const isSearch = path === "/search";
   const title = path==="/" ? feed.name+"’s Journal" : tabs.find(t=>t.path===path)?.label ?? (isSearch ? "Search" : "Journal");
@@ -127,7 +133,7 @@ export function JournalScreen(props: Props) {
     {!isSearch && <button className="icon-button" aria-label="Search journal" onClick={()=>go("/search")}><Icon name="search" size={25}/></button>}
   </div>;
   let content: React.ReactNode;
-  if (detailId) content = detail ? <Detail entry={detail} feed={feed} go={go} onShare={props.onShare} readOnly={props.readOnly} previewCharacter={props.previewCharacter}/> : <><h1>Entry unavailable</h1><p>This entry is unavailable.</p><button onClick={back}>Go back</button></>;
+  if (detailId) content = detail ? <Detail entry={detail} feed={feed} go={go} onShare={props.onShare} readOnly={props.readOnly} previewCharacter={props.previewCharacter} positions={readingPositions}/> : <><h1>Entry unavailable</h1><p>This entry is unavailable.</p><button onClick={back}>Go back</button></>;
   else if (isSearch) {
     const results = searchEntries(feed.entries,query);
     content = <><h1>Search</h1><label className="field-label" htmlFor="journal-search">Search your journal</label>
@@ -143,7 +149,7 @@ export function JournalScreen(props: Props) {
     for (const e of roots) if(picks.length<3 && !picks.includes(e)) picks.push(e);
     content = <><HeroArt character={feed.character}/>
       {(place || session) && <div className="location">
-        {session && <em>Session {session.session ?? session.title}</em>}
+        {session && <em>{formatSession(sessionOf(session)) || session.title}</em>}
         {place && <strong>{place.title}</strong>}
       </div>}
       <section><h2>Recent entries</h2><Rows entries={picks} go={go} compact/></section>
@@ -161,9 +167,9 @@ export function JournalScreen(props: Props) {
         <option value="all">All entries</option><option value="session">Sessions</option><option value="memory">Memories</option><option value="fact">Observations</option>
       </select><Rows entries={entries} go={go}/></>;
   } else if (path==="/library") {
-    content = <><h1>{title}</h1>{(["chapter","map"] as Kind[]).map(k=>{
+    content = <><h1>{title}</h1>{(["chapter","map","handout"] as Kind[]).map(k=>{
       const entries=roots.filter(e=>e.kind===k); return entries.length>0 && <section key={k}><h2>{labels[k]}</h2><Rows entries={entries} go={go}/></section>;
-    })}{!roots.some(e=>["chapter","map"].includes(e.kind)) && <p>Nothing recorded yet.</p>}</>;
+    })}{!roots.some(e=>["chapter","map","handout"].includes(e.kind)) && <p>Nothing recorded yet.</p>}</>;
   } else content = <><h1>Page unavailable</h1><button onClick={()=>go("/")}>Go home</button></>;
   return <JournalFrame character={feed.character} toolbar={toolbar} nav={<Tabs path={path} go={go}/>}>
     {notice && <div className="notice" role="status"><NavLink to={entryPath(notice)} go={go}>New journal entry · {notice.title}</NavLink></div>}

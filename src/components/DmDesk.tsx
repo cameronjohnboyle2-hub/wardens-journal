@@ -3,14 +3,30 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError, type DemoSession } from "@/lib/client";
 import { characters, names, type Audience, type Character, type Desk, type Feed } from "@/lib/journal";
+import { ContentStudio } from "./ContentStudio";
 import { Authenticator, DmSignIn } from "./IdentityForms";
 import { JournalFrame, JournalScreen } from "./JournalScreen";
 
 function audienceText(a: Audience) {
   return a.scope === "dm" ? "DM only" : a.scope === "party" ? "Entire party" : a.to.map(c=>names[c]).join(", ");
 }
+function ChangeDetails({id}:{id:string}) {
+  const [data,setData]=useState<unknown>(null);
+  const [error,setError]=useState("");
+  const [loading,setLoading]=useState(false);
+  return <details className="change-details" onToggle={e=>{
+    if(!e.currentTarget.open || data || loading) return;
+    setLoading(true);setError("");
+    void api("dm/history/"+id).then(setData).catch(err=>setError(err.message)).finally(()=>setLoading(false));
+  }}><summary>View change details</summary>
+    {loading && <p role="status">Loading change…</p>}
+    {error && <p role="alert">{error} Close and reopen to retry.</p>}
+    {data != null && <pre>{JSON.stringify(data,null,2)}</pre>}
+  </details>;
+}
 export function DmDesk() {
   const [active, setActive] = useState(false);
+  const [view,setView]=useState<"live"|"entries"|"imports">("live");
   const [ready, setReady] = useState(false);
   const [available, setAvailable] = useState(false);
   const [backend,setBackend]=useState<"demo"|"supabase">("demo");
@@ -29,6 +45,8 @@ export function DmDesk() {
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<Character>("leafland");
   const [feed, setFeed] = useState<Feed | null>(null);
+  const [previewNonce,setPreviewNonce]=useState(0);
+  const [studioDirty,setStudioDirty]=useState(false);
   const [path, setPath] = useState("/");
   const [trail, setTrail] = useState<string[]>([]);
   const [query, setQuery] = useState("");
@@ -81,7 +99,7 @@ export function DmDesk() {
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, [active, busy, preview, confirm, backend]);
+  }, [active, busy, preview, confirm, backend, previewNonce]);
   async function open() {
     setBusy(true); setError("");
     try { await api("unlock",{role:"dm"}); await load(); setActive(true); }
@@ -124,6 +142,11 @@ export function DmDesk() {
     </header>
     {stale && <p role="status">Reconnecting… Audience and reading status may be out of date.</p>}
     {error && <p className="desk-error" role="alert">{error}</p>}
+    {backend==="supabase" && <nav className="desk-nav" aria-label="DM workspace">
+      {([["live","Live desk"],["entries","Entries"],["imports","Imports"]] as const).map(([key,label])=>
+        <button key={key} aria-current={view===key?"page":undefined} onClick={()=>{if(key===view)return;if(studioDirty&&!window.confirm("Discard unsaved changes?"))return;setStudioDirty(false);setView(key);}}>{label}</button>)}
+    </nav>}
+    {view!=="live" && backend==="supabase" ? <ContentStudio mode={view} onDirtyChange={setStudioDirty} onChanged={()=>{void load().catch(()=>setStale(true));setFeed(null);setPreviewNonce(n=>n+1);}}/> :
     <div className="desk-grid"><div className="desk-controls">
       <section><h2>Reveal or withdraw</h2>
         <label htmlFor="desk-item">Entry</label>
@@ -165,7 +188,15 @@ export function DmDesk() {
       <section><h2>Change log</h2>{!desk?.changes.length && <p>No changes yet.</p>}
         {desk?.changes.map(c=><div className="log-row" key={c.id}><strong>{c.action} · {c.title}</strong>
           <p>{audienceText(c.audience)} · revision {c.revision}</p>
-          {!c.reversed && c.action!=="Undo" && <button disabled={busy} onClick={()=>void change({action:"undo",changeId:c.id})}>Undo change</button>}
+          {c.createdAt && <p><time dateTime={c.createdAt}>{new Date(c.createdAt).toLocaleString()}</time>{c.actor && <> · {c.actor}</>}</p>}
+          {backend==="supabase" && <ChangeDetails id={c.id}/>}
+          {!c.reversed && c.action!=="Undo" && <button disabled={busy} onClick={()=>{
+            if(["create","edit","asset"].includes(c.operation??"")) {
+              setBusy(true);setError("");
+              void api("dm/documents/undo",{changeId:c.id,requestId:crypto.randomUUID()})
+                .then(()=>load()).then(()=>{setFeed(null);setPreviewNonce(n=>n+1);}).catch(e=>setError(e.message)).finally(()=>setBusy(false));
+            } else void change({action:"undo",changeId:c.id});
+          }}>Undo change</button>}
           {c.reversed && <small>Undone</small>}
         </div>)}
       </section>
@@ -179,6 +210,6 @@ export function DmDesk() {
         {feed ? <JournalScreen key={preview} feed={feed} path={path} query={query} setQuery={setQuery} readOnly previewCharacter={preview}
           go={p=>{setTrail(t=>[...t,path]);setPath(p);}} back={()=>{setPath(trail.at(-1) ?? "/");setTrail(t=>t.slice(0,-1));}}/> : <p>Loading preview…</p>}
       </div>
-    </section></div>
+    </section></div>}
   </main>;
 }

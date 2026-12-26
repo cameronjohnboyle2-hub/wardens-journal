@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "session": 23,
+  "entries": [
+    {"sourceKey":"copper-23.return","kind":"thread","title":"The Lantern at Dawn","body":"The party returned to the bridge with the surveyor’s ledger.","linkKeys":["copper-21.crossing","copper-22.ledger"]},
+    {"sourceKey":"copper-23.watch","kind":"fact","parentKey":"copper-21.crossing","title":"A new watch","body":"The Quarry Watch offered to relight the lantern.","shareable":true},
+    {"sourceKey":"copper-23.vault","kind":"place","title":"Lantern Vault","body":"A dry stone room lies beneath the bridge."},
+    {"sourceKey":"copper-23.moths","kind":"creature","title":"Copper Moths","body":"Small copper-winged moths gather near the lantern."},
+    {"sourceKey":"copper-23.session","kind":"session","title":"Session 23","body":"The crossing reopened at dawn.","linkKeys":["copper-23.return","copper-23.vault"]},
+    {"sourceKey":"copper-23.letter","kind":"handout","title":"A Reply from the Watch","body":"The watch thanks the party for returning the ledger."},
+    {"sourceKey":"copper-23.chapter","kind":"chapter","title":"Dawn at the Crossing","body":"The lantern burned steadily in the morning mist."},
+    {"sourceKey":"copper-23.memory","kind":"memory","title":"The steady flame","body":"The restored light reached the far bank."}
+  ]
+}
