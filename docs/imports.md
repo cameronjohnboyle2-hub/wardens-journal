@@ -60,3 +60,9 @@ Replace the example key with an entry’s source key. The session number and par
 **Select suggested audiences** marks matching new entries for publication. **Select all new as private drafts** marks every new entry as private. Both actions replace choices for the affected new rows. Edit individual choices afterward. Already applied rows, changes to existing entries and conflicts need separate review. Required new entries are included as private drafts unless selected explicitly. If a parent is private, its child cannot appear for players. Review the parent under Entries first if it was already imported.
 
 Choose **Review import** and check the titles under each character before **Confirm import**. An entry selected for publication can still be hidden by a private parent. Use the Live desk’s read-only player previews to verify visibility.
+
+## Campaign packs
+
+Under Imports, open **Campaign pack import**. Choose a private JSON file with a version of 1 and a sessions array. Every element contains one ordinary batch and its separate guide. Source keys must be unique throughout the pack. Use up to 40 sessions and 2 MB. Include referenced entries within their batch or import them beforehand.
+
+**Stage privately and preview** validates each session through the same review process as an individual import. Expand sessions to check each character’s new titles. Resolve existing changes and mismatched visibility in Entries or individual batch review. **Confirm campaign import** applies reviewed sessions in order, one transaction per session. If interrupted, reload and preview the same pack. Completed entries are skipped. Rollback remains available per application in batch history.

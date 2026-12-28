@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { formatSession, sessionOf } from "@/lib/session";
 import { ImportReview } from "./ImportReview";
+import { CampaignPack } from "./CampaignPack";
 import { api, ApiError } from "@/lib/client";
 import { characters, names, type Audience, type Kind } from "@/lib/journal";
 import { blankDocument, kinds, parseImport, type BatchReview, type Catalog, type CatalogItem,
@@ -168,6 +169,7 @@ function ImportStudio({onChanged}:{onChanged:()=>void}) {
     <p><a href="/examples/import-template.json" download>Download template</a> · <a href="/examples/copper-crossing.json" download>Download synthetic example</a></p>
     {error && <p role="alert" className="desk-error">{error}</p>}{status && <p role="status">{status}</p>}
     {review?<ImportReview key={review.id} batch={review} onRefresh={load} onClose={()=>setReviewId(null)} onChanged={onChanged}/>:<>
+      <CampaignPack onChanged={onChanged} onRefresh={load}/>
       <label>Load JSON file<input type="file" accept=".json,application/json" onChange={e=>{const f=e.target.files?.[0];if(f) {
         if(f.size>2_000_000){setError("Batch exceeds 2 MB.");return;}
         void f.text().then(setText).catch(err=>setError(message(err)));

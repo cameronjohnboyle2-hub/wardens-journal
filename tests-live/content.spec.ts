@@ -285,5 +285,24 @@ test("DM authoring, reviewed import, player isolation and private media on Supab
     await d.getByLabel("Read-only player preview").selectOption("balasar");
     await expect(d.locator(".preview-window").getByRole("heading",{name:"Balasar’s Journal"})).toBeVisible();
     await shot(d,"dm-preview");
+    await d.getByRole("button",{name:"Imports",exact:true}).click();
+    await d.getByText("Campaign pack import",{exact:true}).click();
+    const sessions=[81,82].map(session=>{
+      const key="pack."+session;
+      return {batch:{version:1,session,entries:[{sourceKey:key,kind:"session",title:"Survey "+session}]},
+        guide:{version:1,session,audiences:{[key]:["balasar"]}}};
+    });
+    await d.getByLabel("Campaign pack JSON").setInputFiles({name:"pack.json",mimeType:"application/json",
+      buffer:Buffer.from(JSON.stringify({version:1,sessions}))});
+    const previewPack=d.getByRole("button",{name:"Stage privately and preview"});
+    await previewPack.click();
+    const summary=d.getByRole("region",{name:"Campaign visibility review"});
+    await expect(summary.getByText("Balasar · 2 newly visible")).toBeVisible();
+    await expect(summary.getByText("Grug · 0 newly visible")).toBeVisible();
+    await summary.getByRole("button",{name:"Confirm campaign import"}).click();
+    await expect(d.getByText("Applied 2 of 2 batches with pending changes.")).toBeVisible();
+    await previewPack.click();
+    await expect(summary.getByText("Balasar · 0 newly visible")).toBeVisible();
+    await expect(summary.getByRole("button",{name:"Confirm campaign import"})).toBeDisabled();
   } finally {await Promise.allSettled([dm.close(),one.close(),two.close(),second.close()]);}
 });
