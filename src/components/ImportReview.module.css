@@ -1,0 +1,17 @@
+.bulk {
+  border: 1px solid #665344;
+  border-radius: 10px;
+  padding: 1rem;
+  margin: 1rem 0;
+  background: #29241f;
+  overflow-wrap: anywhere;
+}
+.bulk h3 { margin: 0 0 .5rem; }
+.bulk p { color: #d1bda9; margin: .5rem 0; }
+.bulk label { display: grid; gap: .4rem; }
+.bulk input { max-width: 100%; }
+.actions { display: flex; flex-wrap: wrap; gap: .6rem; margin: .75rem 0; }
+.bulk textarea { width: 100%; resize: vertical; }
+.bulk > label { margin: .7rem 0; }
+.applied { margin: .8rem 0; }
+.applied summary { cursor: pointer; }

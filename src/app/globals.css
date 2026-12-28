@@ -83,6 +83,9 @@ section > h2 { margin-bottom: .6rem; }
   mask-image: linear-gradient(black 87%, transparent);
 }
 .hero-art { max-height: min(41dvh, 410px); }
+.theme-grug .painted-hero, .theme-galador .painted-hero, .theme-balasar .painted-hero {
+  object-position: center top;
+}
 .theme-leafland .cover-title:has(+ main .painted-hero) {
   background: linear-gradient(#092530e8, #09253099 65%, transparent);
   padding-bottom: 1.6rem;
@@ -124,9 +127,15 @@ section > h2 { margin-bottom: .6rem; }
 .detail .rows,.detail .observation:first-of-type { border-top: 0; }
 .journal-footer { display: flex; align-items: center; flex-wrap: wrap; gap: .3rem 1rem; margin-top: 1.2rem; color: var(--secondary); font-size: .8rem; }
 .text-button { padding: .3rem 0; text-decoration: underline; text-underline-offset: .15em; }
-.detail h1 { margin: .15rem 0 .55rem; }
+.journal-frame .detail h1 {
+  margin: .25rem 0 .65rem;
+  font-size: clamp(1.9rem, 6.8vw, 2.65rem);
+  line-height: 1.08;
+  letter-spacing: -.035em;
+}
 .detail-art { display: flex; justify-content: center; border-bottom: 1px solid var(--rule); padding: .3rem 0; }
 .detail-art .vignette { width: 53%; max-width: 190px; flex-basis: 53%; }
+.session-ornament { display: block; width: 6rem; height: auto; margin: .75rem 0 .5rem; color: var(--accent); }
 .session-label { margin: .65rem 0; }
 .detail-body, .chapter-body { font-size: 1.15rem; line-height: 1.55; margin: .65rem 0; }
 .chapter-body { line-height: 1.8; }
@@ -203,7 +212,7 @@ input[type=search], select { width: 100%; min-height: 44px; border: 1px solid #9
 .preview-window { margin:1rem auto 0; width:min(100%,390px); max-height: min(75dvh, 844px); overflow:auto; position:relative; background:var(--paper); }
 .preview-window .journal-frame { min-height:min(75dvh,844px); padding-bottom:0; display:flex; flex-direction:column; --gutter:20px; }
 .preview-window .tab-bar { position:sticky; margin-top:auto; width:100%; bottom:0; transform:none; left:0; }
-.preview-window .journal-frame h1:not(.cover-title h1) { font-size:2.5rem; }
+.preview-window .journal-frame h1:not(.cover-title h1):not(.detail h1) { font-size:2.5rem; }
 .preview-window .location strong { font-size:2.35rem; }
 .preview-window :focus-visible { outline-color:#536d44; }
 @media (max-width: 760px) {

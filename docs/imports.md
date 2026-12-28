@@ -46,3 +46,17 @@ Reimporting the same normalized batch reuses its record. Omitted entries are nev
 3. Reuse stable keys for established entities, link related entries, and cite the source with a short session reference. Keep aliases and player text free of secrets. Mark uncertain claims as uncertain in the text or ask the DM to resolve them.
 4. Produce one UTF-8 JSON batch per session. Do not include audience, publication flags, credentials, raw transcripts or artwork. Check all keys and references against the intended journal.
 5. Validate locally through the private staging UI. Return the batch and a short list of unresolved questions to the DM. The DM reviews differences and approves audiences and publication.
+
+## Reviewing a batch with audience suggestions
+
+Open a staged batch and choose **Bulk selection**. Load a separate private guide file or paste this example and choose **Load pasted guide**.
+
+```json
+{"version":1,"session":21,"audiences":{"example.place":["balasar","grug"]}}
+```
+
+Replace the example key with an entry’s source key. The session number and part must match the batch. Each list names the exact intended characters using the slugs `balasar`, `galador`, `grug` and `leafland`. Omit uncertain keys. Keep the guide private and outside Git. Loading it leaves your selection unchanged.
+
+**Select suggested audiences** marks matching new entries for publication. **Select all new as private drafts** marks every new entry as private. Both actions replace choices for the affected new rows. Edit individual choices afterward. Already applied rows, changes to existing entries and conflicts need separate review. Required new entries are included as private drafts unless selected explicitly. If a parent is private, its child cannot appear for players. Review the parent under Entries first if it was already imported.
+
+Choose **Review import** and check the titles under each character before **Confirm import**. An entry selected for publication can still be hidden by a private parent. Use the Live desk’s read-only player previews to verify visibility.

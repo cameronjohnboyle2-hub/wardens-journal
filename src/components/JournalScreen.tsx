@@ -68,12 +68,26 @@ function MapView({ entry, markers }: { entry: Entry; markers: Entry[] }) {
     {markers.length>0 && <><h3>Map notes</h3><ul>{markers.map(m=><li key={m.id}>{m.title}{m.body && " — "+m.body}</li>)}</ul></>}
   </section>;
 }
+function SessionOrnament() {
+  return <svg className="session-ornament" aria-hidden="true" viewBox="0 0 112 16" fill="none">
+    <path d="M1 8h42m26 0h42M49 8l7-5 7 5-7 5Z" stroke="currentColor" strokeWidth="1"/>
+    <circle cx="45" cy="8" r="1.5" fill="currentColor"/>
+    <circle cx="67" cy="8" r="1.5" fill="currentColor"/>
+  </svg>;
+}
 function Detail({ entry, feed, go, onShare, readOnly, previewCharacter, positions }: { entry: Entry; feed: Feed; positions: Map<string,number> } & Pick<Props,"go"|"onShare"|"readOnly"|"previewCharacter">) {
   const [confirm, setConfirm] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const children = feed.entries.filter(e=>e.parentId===entry.id).sort((a,b)=>compareSessions(sessionOf(a),sessionOf(b))||a.title.localeCompare(b.title));
   const links = [...new Set([...entry.links, ...(entry.parentId ? [entry.parentId] : [])])].flatMap(id=>feed.entries.filter(e=>e.id===id));
+  const session = sessionOf(entry);
+  const sessionNumber = session ? formatSession({...session,title:null}) : "";
+  const sessionLabel = formatSession(session);
+  const sameText = (a: string, b: string) => a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase();
+  const label = session && (sameText(entry.title, sessionLabel) || (session.title && sameText(entry.title, session.title)))
+    ? sessionNumber : sessionLabel;
+  const showLabel = !!label && !sameText(entry.title, label);
   async function share(e: Entry) {
     if (!onShare) return;
     setBusy(true);
@@ -87,8 +101,9 @@ function Detail({ entry, feed, go, onShare, readOnly, previewCharacter, position
       alt={entry.assetAlt} mime={entry.fileType??undefined}/> :
       entry.kind === "map" ? <MediaViewer alt={"Map view for "+entry.title}><MapView entry={entry} markers={children.filter(e=>e.kind==="marker")}/></MediaViewer> :
       entry.kind === "thread" && /lost expedition/i.test(entry.title) ? <MediaViewer alt="Illustrated mountain gate"><LandscapeArt/></MediaViewer> :
+      entry.kind === "session" ? <SessionOrnament/> :
       entry.kind !== "chapter" && <div className="detail-art"><Vignette kind={entry.kind} title={entry.title}/></div>}
-    {entry.session && <p className="session-label">{formatSession(sessionOf(entry))}</p>}
+    {showLabel && <p className="session-label">{label}</p>}
     {entry.body && (entry.kind==="chapter" ? <ChapterReader key={entry.id} id={entry.id} body={entry.body} positions={positions}/> : <p className="detail-body">{entry.body}</p>)}
     {!!entry.aliases.length && <p className="aliases">Also known as {entry.aliases.join(", ")}</p>}
     {children.some(e=>e.kind!=="marker") && <section><h2>{entry.kind==="thread" ? "Your observations" : "Notes"}</h2>

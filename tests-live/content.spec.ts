@@ -153,7 +153,7 @@ test("DM authoring, reviewed import, player isolation and private media on Supab
     await d.locator(".import-workspace").screenshot({path:out+"/import-desktop-overview.png"});
     const rows=d.locator(".import-list li");
     for(const row of await rows.all()) {
-      await row.getByRole("checkbox").check();
+      if(!await row.getByRole("checkbox").isChecked()) await row.getByRole("checkbox").check();
       await row.getByRole("button").click();
       await d.getByLabel("Publish entry").check();
       await d.getByLabel("Audience",{exact:true}).selectOption("party");
@@ -197,7 +197,20 @@ test("DM authoring, reviewed import, player isolation and private media on Supab
     await d.getByRole("button",{name:"Imports",exact:true}).click();
     await d.getByRole("button",{name:/Survey record 0/}).click();
     await expect(d.getByText(/0 of 30 applied/)).toBeVisible();
-    for(const i of Array.from({length:10},(_,i)=>i)) await d.getByRole("checkbox",{name:"Select Survey record "+i,exact:true}).check();
+    const paste=d.getByLabel("Or paste audience guide JSON");
+    await paste.fill(JSON.stringify({version:1,session:7,audiences:{"live7.e01":["balasar"]}}));
+    await d.getByRole("button",{name:"Load pasted guide"}).click();
+    const selectGuide=d.getByRole("button",{name:"Select suggested audiences"});
+    await expect(selectGuide).toBeEnabled();
+    const required=d.getByRole("checkbox",{name:"Select Survey record 0",exact:true});
+    await expect(required).not.toBeChecked();
+    await selectGuide.click();
+    await expect(required).toBeChecked();
+    await expect(required).toBeDisabled();
+    await expect(d.getByRole("button",{name:"Confirm import"})).toHaveCount(0);
+    await d.getByRole("button",{name:"Select all new as private drafts"}).click();
+    for(const i of Array.from({length:20},(_,i)=>i+10))
+      await d.getByRole("checkbox",{name:"Select Survey record "+i,exact:true}).uncheck();
     for(const i of [0,1,2]) {
       await d.locator(".import-list li").filter({has:d.getByRole("checkbox",{name:"Select Survey record "+i,exact:true})}).getByRole("button").click();
       await d.getByLabel("Publish entry").check();
