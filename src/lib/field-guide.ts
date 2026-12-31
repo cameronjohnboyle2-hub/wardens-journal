@@ -18,6 +18,12 @@ export function displayAliases(entry: Entry): string[] {
   return entry.aliases.filter(alias => !markers.some(marker => marker === alias));
 }
 
+// A separate first paragraph is the short description, with the full record on tap.
+export function guideText(entry: Entry): string {
+  const intro=entry.body.split(/\n\s*\n/,1)[0].trim();
+  return guideThread(entry)==="lead" ? intro : snippet(intro);
+}
+
 export function snippet(body: string, limit = 190): string {
   const text = body.trim().replace(/\s+/g, " ");
   if (text.length <= limit) return text;
@@ -35,8 +41,7 @@ export function sourceLabel(entry: Entry): string {
 export function guideConnections(entry: Entry, entries: Entry[]): Entry[] {
   const ids = new Set([...entry.links, ...(entry.parentId ? [entry.parentId] : [])]);
   return entries.filter(candidate => candidate.id !== entry.id && (
-    ids.has(candidate.id) || candidate.parentId === entry.id ||
-    (guideThread(candidate) !== null && candidate.links.includes(entry.id))
+    ids.has(candidate.id) || candidate.parentId === entry.id || candidate.links.includes(entry.id)
   ));
 }
 
@@ -46,7 +51,7 @@ export function guideGroup(entry: Entry): string {
   if (thread === "investigation") return "Investigations";
   if (hasMarker(entry, "Personal history") || entry.kind === "memory") return "Personal history";
   if (entry.kind === "session") return "Session sources";
-  if (entry.kind === "fact") return "Evidence";
+  if (["fact","handout","map"].includes(entry.kind)) return "Evidence";
   if (entry.kind === "thread") return "Other threads";
   return "Related entries";
 }

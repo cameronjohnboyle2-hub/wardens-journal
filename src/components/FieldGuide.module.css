@@ -1,6 +1,9 @@
 .guideHero :global(.hero-art) {
   max-height: clamp(180px, 29dvh, 290px);
 }
+:global(.journal-frame.theme-leafland) .guideHero :global(.painted-hero) {
+  max-height: clamp(180px, 29dvh, 290px);
+}
 .guideSection {
   margin-top: 1.2rem;
 }
