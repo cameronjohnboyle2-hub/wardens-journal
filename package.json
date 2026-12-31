@@ -8,8 +8,9 @@
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "node --test",
-    "test:e2e": "playwright test"
+    "test": "node --import tsx --test",
+    "test:e2e": "playwright test",
+    "test:live": "playwright test --config=playwright.supabase.config.ts"
   },
   "dependencies": {
     "@node-rs/argon2": "2.2.2",
@@ -18,19 +19,22 @@
     "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "server-only": "^0.0.1"
+    "server-only": "^0.0.1",
+    "sharp": "^0.35.6"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.4",
     "@playwright/test": "^1.66.1",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9.39.5",
     "eslint-config-next": "16.5.3",
     "pg": "^8.23.1",
     "tailwindcss": "4.3.3",
+    "tsx": "^4.23.16",
     "typescript": "^5"
   }
 }

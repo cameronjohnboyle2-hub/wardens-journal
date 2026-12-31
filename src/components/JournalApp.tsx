@@ -44,6 +44,7 @@ export function JournalApp({ children }: { children: React.ReactNode }) {
       const old = current.current;
       if (old && old.character !== next.character) { clear(); setSession(null); return; }
       if (old && next.version < old.version) return;
+      // The server tick advances only for changes to this character’s projection.
       if (old && next.version !== old.version) {
         const fresh = next.entries.find(e=>!old.entries.some(p=>p.id===e.id && p.revision===e.revision));
         if (fresh) setNoticeId(fresh.id);

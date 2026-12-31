@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "session": 21,
+  "entries": [
+    {"sourceKey":"copper-21.crossing","kind":"thread","title":"The Copper Crossing","body":"The party crossed a narrow bridge above the old quarry.","aliases":["Copper Bridge"],"linkKeys":["copper-21.keeper","copper-21.quarry"],"citation":"Synthetic session 21, opening","note":"Demonstration only."},
+    {"sourceKey":"copper-21.keeper","kind":"person","title":"Mara the Keeper","body":"Mara tends the bridge lantern.","aliases":["Lantern Keeper"],"linkKeys":["copper-21.quarry"]},
+    {"sourceKey":"copper-21.quarry","kind":"place","title":"Old Quarry","body":"A flooded quarry lies beneath the bridge."},
+    {"sourceKey":"copper-21.wolves","kind":"creature","title":"Slate Wolves","body":"Two wolves watched from the far bank."},
+    {"sourceKey":"copper-21.detail","parentKey":"copper-21.crossing","kind":"fact","title":"A brass seal","body":"A brass seal was set into the eastern support.","shareable":true,"note":"Review recipients before publishing."},
+    {"sourceKey":"copper-21.session","kind":"session","title":"Session 21","body":"The crossing was quiet until the lantern went out.","linkKeys":["copper-21.crossing"]},
+    {"sourceKey":"copper-21.map","kind":"map","title":"Quarry Survey","body":"A survey of the bridge and quarry."},
+    {"sourceKey":"copper-21.marker","parentKey":"copper-21.map","kind":"marker","title":"Eastern support","body":"The seal was found here."},
+    {"sourceKey":"copper-21.chapter","kind":"chapter","title":"The Lantern Went Dark","body":"The lantern winked out as the party reached the middle of the bridge."},
+    {"sourceKey":"copper-21.handout","kind":"handout","title":"Bridgekeeper’s Letter","body":"A folded letter from the bridgekeeper."},
+    {"sourceKey":"copper-21.faction","kind":"faction","title":"Quarry Watch","body":"The watch maintains the crossing."},
+    {"sourceKey":"copper-21.memory","kind":"memory","title":"The cold wind","body":"A cold wind rose from the quarry."}
+  ]
+}

@@ -1,17 +1,24 @@
-# Open The Warden’s Journal in Antigravity
+# Start here
 
-Unzip the package and open the folder containing this file as the workspace. If using GitHub, open the repository checkout instead. The package already contains the brief, visual reference, example data, SQL proposal and tests. No Drive access, real credentials or live database are needed for the first run.
+The Warden’s Journal is a private illustrated companion for a single table. The five player tabs are Home, Threads, World, Journal and Library. The DM desk is at `/dm`.
 
-## Current status
+## Try it locally
 
-Milestone 1 is ready for local testing. Use the [launch instructions](README.md#run-the-local-prototype) and current [screen references](docs/design.md). The next development checkpoint is 2A in docs/build.md. Preserve the five tabs and the working local demo while developing against disposable local services.
+Use the Node version in `.nvmrc`.
 
-## Try the result
+```sh
+npm ci
+JOURNAL_DEMO=1 npm run dev
+```
 
-1. In a normal window choose Leafland. In a separate browser profile choose Grug. In a third isolated browser profile, open `http://127.0.0.1:3000/dm` directly and choose Open local DM session. The player chooser and journal have no DM link. Two tabs of one profile share cookies. The local demo permits anyone with access to the loopback server to select a role, including the DM role.
-2. On both phones, open The Lost Expedition. Leafland remembers the fern. Grug remembers tracks. Both know the wolves. Search for Boston and open Boris.
-3. In the DM desk reveal Yarrack’s Map to Leafland alone. Leave Grug on the thread. Only Leafland gains the map link. Open it, undo the reveal and verify the map disappears, including from search.
-4. Ask a player what happened to the expedition. Then ask what they want to do. If the app has already answered the second question, revise the copy.
+Open [the local journal](http://127.0.0.1:3000) and [the DM desk](http://127.0.0.1:3000/dm). Use separate browser profiles for independent identities. The loopback demo has no authentication and resets when the server restarts. It is disabled in production. For real authentication, content editing and imports, use the [disposable Supabase setup](docs/build.md#disposable-local-setup).
 
-The handoff is a plan and test model. Run `node --test` now to verify the baseline. The development server and npm scripts arrive during Milestone 1.
+## Review
 
+- [Current screens](docs/design.md#release-screens)
+- [Content import format and preparation workflow](docs/imports.md)
+- [Release, recovery and rollback checklist](docs/release.md)
+- [Architecture and trust boundaries](docs/architecture.md)
+- [Verification record and local setup](docs/build.md)
+
+Use synthetic material for development. Keep actual transcripts, unpublished art, PINs and credentials outside Git.

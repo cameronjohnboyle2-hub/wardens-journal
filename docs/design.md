@@ -22,3 +22,23 @@ Keep controls as text and inline SVG. No fake handwriting for paragraphs. Suppor
 The DM’s Warden Figurines folder is the likeness reference for future character art. These images are not bundled. Start with initials and restrained line art where individual assets are missing. Keep meaningful alt text within the same authorization boundary as the image. Never copy story text out of the comparison as verified facts.
 
 Loading uses quiet blank lines. Empty sections say what belongs there without naming hidden items. On connection loss show “Reconnecting” plus Retry. Keep the current authorized view only in memory until expiry, switch or logout. Collapse revoked detail to “This entry is unavailable.” Recheck on focus. No persistent offline cache of campaign content. Test the longest names and a missing portrait before adding decorative textures.
+
+## Release screens
+
+The release captures use synthetic content in the live disposable Supabase browser suite. The illustrated map viewer below uses the local demo. The private upload viewer is also shown in [the live media capture](screenshots/release/player-private-media.png). The [verification artifact](https://github.com/cameronjohnboyle2-hub/wardens-journal/actions/runs/51885160171) contains the original live captures.
+
+| Home | Threads | World |
+| --- | --- | --- |
+| [Home](screenshots/release/player-home.png) | [Threads](screenshots/release/player-threads.png) | [World](screenshots/release/player-world.png) |
+
+| Journal | Library | Media viewer |
+| --- | --- | --- |
+| [Journal](screenshots/release/player-journal.png) | [Library](screenshots/release/player-library.png) | [Zoom](screenshots/release/player-media.png) |
+
+| Live desk | Entry editor | Import review |
+| --- | --- | --- |
+| [Live desk](screenshots/release/dm-live.png) | [Editor](screenshots/release/dm-editor.png) | [Imports](screenshots/release/dm-imports.png) |
+
+[Read-only DM preview](screenshots/release/dm-preview.png)
+
+The live suite writes captures to `JOURNAL_LIVE_SCREENSHOTS` when configured. The demo suite can generate additional local captures with `JOURNAL_RELEASE_SCREENSHOTS=test-results/release-screens npm run test:e2e`.

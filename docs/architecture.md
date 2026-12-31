@@ -1,6 +1,6 @@
 # Database and trust boundaries
 
-The [reference SQL](../db/reference.sql) is the starting schema for one campaign. It describes reads and default-deny storage of records. Implement write functions, Storage configuration, Realtime publication and deployment migrations in the backend milestone. No live service is configured.
+The [reference SQL](../db/reference.sql) is the starting schema for one campaign. It describes reads and default-deny storage of records. The dated migrations implement the write functions, private Storage bucket and Realtime publication. No hosted service is configured.
 
 ## Identity
 
@@ -59,3 +59,7 @@ Keep journal outside the exposed API schemas. Use the caller’s verified token 
 ## Content imports
 
 A batch contains a schema version, source session and entries with stable sourceKey, optional parentKey, kind, title, body, aliases, links by key and citation. Sort keys and hash normalized content. Reject unknown fields, broken links, duplicate keys, unsupported types and ambiguous identities. Stage privately. Review content and audiences separately. Changing a published text requires explicit approval before it reaches existing readers. Preserve hand edits by comparing source digest and expected revision. Show a conflict rather than overwriting. Never delete on omission. Apply by transaction with actor and batch ID. Keep rollback snapshots and private files for reversibility.
+
+## Content studio and release shell
+
+The DM-only catalog and document endpoints use revision-checked transactions and immutable audit records. Imports are staged by normalized digest, reviewed by source key, and applied atomically. Rollback checks later revisions before reversing changes. The service worker caches only public icons and the offline notice. See [imports](imports.md) and [release](release.md).

@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { characters, type Audience, type Feed } from "@/lib/journal";
 import { JournalError } from "@/server/repository";
+import { stageImport, uploadAsset, validatedDocument } from "./content";
 import { admin, checkOrigin, configured, hashPin, networkBucket, recentlyVerified, rpc, serverClient,
   user, validPin, verificationCookie, verifyPin, streamAsset } from "./service";
 export { configured };
@@ -16,6 +17,42 @@ function uuid(v:unknown):string {
 }
 function rev(v:unknown) { return typeof v==="number" && Number.isSafeInteger(v) && v>0 ? v : bad(); }
 function slug(v:unknown) { return typeof v==="string" && (characters as readonly string[]).includes(v) ? v : bad(); }
+function importSelection(value:unknown) {
+  if(!Array.isArray(value) || !value.length || value.length>200) bad();
+  const selection=(value as unknown[]).map(v=>{
+    if(!v || typeof v!=="object" || Array.isArray(v)) return bad();
+    const c=v as Record<string,unknown>;
+    if(typeof c.key!=="string" || !/^[a-z0-9][a-z0-9._:-]{0,119}$/.test(c.key) ||
+      (c.publish!==undefined && typeof c.publish!=="boolean") ||
+      (c.allowBroaden!==undefined && typeof c.allowBroaden!=="boolean")) return bad();
+    const a=c.audience as Audience|undefined;
+    if(a && (!["dm","selected","party"].includes(a.scope) || !Array.isArray(a.to))) return bad();
+    return {key:c.key,...(c.publish===undefined?{}:{publish:c.publish}),
+      ...(a?{audience:{scope:a.scope,to:a.to.map(slug)}}:{}),
+      ...(c.allowBroaden===undefined?{}:{allowBroaden:c.allowBroaden})};
+  });
+  return selection;
+}
+// Bound streamed JSON before parsing, including requests without Content-Length.
+async function readJson(req:NextRequest):Promise<unknown> {
+  const limit=2_100_000;
+  const advertised=req.headers.get("content-length");
+  if(advertised && (!/^\d+$/.test(advertised) || Number(advertised)>limit))
+    throw new JournalError(413,"Request exceeds the JSON size limit.");
+  const reader=req.body?.getReader();
+  if(!reader) return bad();
+  const chunks:Uint8Array[]=[];let size=0;
+  try {
+    while(true) {
+      const {done,value}=await reader.read();
+      if(done) break;
+      size+=value.byteLength;
+      if(size>limit) {await reader.cancel();throw new JournalError(413,"Request exceeds the JSON size limit.");}
+      chunks.push(value);
+    }
+    try {return JSON.parse(Buffer.concat(chunks).toString("utf8"));} catch {return bad();}
+  } finally {reader.releaseLock();}
+}
 function cookieOptions() {
   return {httpOnly:true,sameSite:"strict" as const,secure:process.env.JOURNAL_ORIGIN?.startsWith("https://") ?? true,path:"/",maxAge:300};
 }
@@ -23,7 +60,8 @@ export async function supabaseHandle(req:NextRequest, params:{path:string[]}, wr
   const {client,apply}=serverClient(req);
   try {
     if(write) checkOrigin(req);
-    const body:Record<string,unknown>=write ? await req.json().catch(bad) : {};
+    const upload=write && params.path.length===3 && params.path[0]==="dm" && params.path[1]==="assets";
+    const body=(write && !upload ? await readJson(req) : {}) as Record<string,unknown>;
     if(!body || typeof body!=="object" || Array.isArray(body)) bad();
     const path=params.path, route=path.join("/");
     const finish=(data:unknown)=>apply(json(data));
@@ -37,6 +75,62 @@ export async function supabaseHandle(req:NextRequest, params:{path:string[]}, wr
     async function feed() {
       const data=await rpc<(Feed & {characterId?:string})|null>(client,"journal_state");
       return data ?? unauthorized();
+    }
+    if(upload) {
+      await dm();
+      await uploadAsset(req,client,uuid(path[2]),rev(Number(req.headers.get("x-journal-revision"))));
+      return finish({ok:true});
+    }
+    if(!write && route==="dm/catalog") { await dm(); return finish(await rpc(client,"journal_catalog")); }
+    if(!write && path.length===3 && path[0]==="dm" && path[1]==="documents") {
+      await dm(); return finish(await rpc(client,"journal_document",{item:uuid(path[2])}));
+    }
+    if(write && route==="dm/documents") {
+      await dm();
+      const item=body.id==null?null:uuid(body.id);
+      const id=await rpc<string>(client,"journal_save",{req:uuid(body.requestId),item,
+        expected:item?rev(body.revision):null,doc:validatedDocument(body.doc)});
+      return finish({id});
+    }
+    if(write && route==="dm/documents/undo") {
+      await dm();
+      if(typeof body.changeId!=="string" || !/^\d+$/.test(body.changeId)) bad();
+      await rpc(client,"journal_document_undo",{req:uuid(body.requestId),change_id:body.changeId});
+      return finish({ok:true});
+    }
+    if(!write && path.length===3 && path[0]==="dm" && path[1]==="history" && /^\d+$/.test(path[2])) {
+      await dm(); return finish(await rpc(client,"journal_change_detail",{change_id:path[2]}));
+    }
+    if(!write && route==="dm/imports") { await dm(); return finish(await rpc(client,"journal_batches")); }
+    if(write && route==="dm/imports/stage") {
+      await dm(); return finish(await stageImport(client,body.batch));
+    }
+    if(write && route==="dm/imports/restage") {
+      await dm(); await rpc(client,"journal_restage",{batch:uuid(body.id)}); return finish({ok:true});
+    }
+    if(write && route==="dm/imports/compare") {
+      await dm();
+      if(typeof body.key!=="string" || !/^[a-z0-9][a-z0-9._:-]{0,119}$/.test(body.key) ||
+        (body.decision!=null && !["keep","refresh"].includes(String(body.decision)))) bad();
+      return finish(await rpc(client,"journal_import_compare",{batch:uuid(body.id),key:body.key,decision:body.decision??null}));
+    }
+    if(write && route==="dm/imports/details") {
+      await dm(); return finish(await rpc(client,"journal_import_details",{batch:uuid(body.id)}));
+    }
+    if(write && route==="dm/imports/plan") {
+      await dm(); return finish(await rpc(client,"journal_import_plan",{batch:uuid(body.id),selection:importSelection(body.selection)}));
+    }
+    if(write && route==="dm/imports/apply") {
+      await dm();
+      const selection=importSelection(body.selection);
+      const result=await rpc<{conflicts?:string[];dependencies?:unknown[];stalePlan?:boolean}>(client,"journal_import_confirmed",
+        {batch:uuid(body.id),req:uuid(body.requestId),selection,confirmation:typeof body.confirmation==="string" && /^[a-f0-9]{64}$/.test(body.confirmation)?body.confirmation:bad()});
+      if(result.conflicts || result.dependencies || result.stalePlan) return apply(json({...result,
+        error:result.stalePlan?"The review has changed. Review the selection again.":result.conflicts?"This entry has changed since this import was reviewed.":"Include the missing dependencies before applying."},409));
+      return finish(result);
+    }
+    if(write && route==="dm/imports/rollback") {
+      await dm(); await rpc(client,"journal_import_rollback",{batch:uuid(body.id),application:body.applicationId==null?null:uuid(body.applicationId)}); return finish({ok:true});
     }
     if(!write && route==="session") {
       let session:unknown=null;
@@ -126,6 +220,7 @@ export async function supabaseHandle(req:NextRequest, params:{path:string[]}, wr
         if(!["image/png","image/jpeg","image/webp","application/pdf"].includes(file.mime)) throw new JournalError(404,"This entry is unavailable.");
         return apply(await streamAsset(file.key,file.mime,req.headers.get("range")));
       }
+      // Read and share requests carry the visible revision, validated in the database.
       if(write && path[2]==="read") {
         await rpc(client,"journal_read",{item:id,expected:rev(body.revision)}); return finish({ok:true});
       }

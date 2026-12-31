@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "session": 22,
+  "entries": [
+    {"sourceKey":"copper-22.drain","kind":"thread","title":"The Silent Drain","body":"The party followed the quarry runoff into a disused drainage tunnel.","aliases":["Drain tunnel"],"linkKeys":["copper-21.quarry","copper-21.crossing"],"citation":"Synthetic session 22, tunnel"},
+    {"sourceKey":"copper-22.watcher","kind":"person","title":"Iven the Surveyor","body":"Iven keeps a ledger of water levels in the quarry.","linkKeys":["copper-22.drain"]},
+    {"sourceKey":"copper-22.pool","kind":"place","title":"Echo Pool","body":"A shallow pool fills the tunnel chamber.","aliases":["The Echo Chamber"]},
+    {"sourceKey":"copper-22.sound","parentKey":"copper-22.drain","kind":"fact","title":"A bell below the water","body":"A faint bell sounded beneath the pool.","shareable":true,"note":"The cause remains unknown."},
+    {"sourceKey":"copper-22.session","kind":"session","title":"Session 22","body":"The party explored the drain and met the surveyor.","linkKeys":["copper-22.drain","copper-22.pool"]},
+    {"sourceKey":"copper-22.chart","kind":"map","title":"Drain Survey","body":"Iven’s sketch of the passage and pool."},
+    {"sourceKey":"copper-22.ledge","parentKey":"copper-22.chart","kind":"marker","title":"Dry ledge","body":"A narrow ledge runs along the west wall."},
+    {"sourceKey":"copper-22.chapter","kind":"chapter","title":"Under the Quarry","body":"The last daylight faded behind the party as the tunnel bent toward the water."},
+    {"sourceKey":"copper-22.ledger","kind":"handout","title":"Water Level Ledger","body":"The last three readings show the pool rising."}
+  ]
+}

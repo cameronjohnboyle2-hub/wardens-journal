@@ -1,7 +1,7 @@
 name: Journal verification
 on:
   push:
-    branches: [milestone-2-identity-delivery, Website]
+    branches: [milestone-2-identity-delivery, milestone-3-4-release, Website]
   pull_request:
   workflow_dispatch:
 
@@ -39,7 +39,15 @@ jobs:
         if: matrix.suite == 'demo'
         run: |
           npx --no-install playwright install --with-deps chromium
+          export JOURNAL_PLAYER_SCREENSHOTS="$RUNNER_TEMP/player-screenshots"
           npm run test:e2e
+      - name: Upload synthetic player views
+        if: always() && matrix.suite == 'demo'
+        uses: actions/upload-artifact@v4
+        with:
+          name: player-views
+          path: ${{ runner.temp }}/player-screenshots
+          retention-days: 14
       - name: Start disposable Supabase and verify the journal
         if: matrix.suite == 'supabase'
         shell: bash
@@ -75,3 +83,14 @@ jobs:
           trap 'kill "$server" || true' EXIT
           curl -fsS --retry 20 --retry-connrefused --retry-delay 2 --max-time 60 "$JOURNAL_ORIGIN/dm" >/dev/null
           node --test --test-timeout=240000 tests-db/supabase.integration.mjs
+          npx --no-install playwright install --with-deps chromium
+          export JOURNAL_LIVE_SCREENSHOTS="$RUNNER_TEMP/journal-screenshots"
+          npm run test:live
+      - name: Upload synthetic browser screenshots
+        if: always() && matrix.suite == 'supabase'
+        uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-journal-screenshots
+          path: ${{ runner.temp }}/journal-screenshots
+          if-no-files-found: ignore
+          retention-days: 14
