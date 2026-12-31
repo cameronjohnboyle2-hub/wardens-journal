@@ -39,7 +39,15 @@ jobs:
         if: matrix.suite == 'demo'
         run: |
           npx --no-install playwright install --with-deps chromium
+          export JOURNAL_PLAYER_SCREENSHOTS="$RUNNER_TEMP/player-screenshots"
           npm run test:e2e
+      - name: Upload synthetic player views
+        if: always() && matrix.suite == 'demo'
+        uses: actions/upload-artifact@v4
+        with:
+          name: player-views
+          path: ${{ runner.temp }}/player-screenshots
+          retention-days: 14
       - name: Start disposable Supabase and verify the journal
         if: matrix.suite == 'supabase'
         shell: bash

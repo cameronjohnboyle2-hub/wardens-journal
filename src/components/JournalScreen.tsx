@@ -5,6 +5,8 @@ import { HeroArt, Icon, Vignette, LandscapeArt } from "./Art";
 import type { Entry, Feed, Kind } from "@/lib/journal";
 import { compareSessions, formatSession, sessionOf, type SessionInfo } from "@/lib/session";
 import { searchEntries } from "@/lib/journal";
+import { displayAliases, guideConnections, guideGroup, guideThread, hasMarker, snippet, sourceLabel } from "@/lib/field-guide";
+import guideStyles from "./FieldGuide.module.css";
 
 export const tabs = [
   { label: "Home", path: "/", icon: "home" }, { label: "Threads", path: "/threads", icon: "threads" },
@@ -34,6 +36,7 @@ export function JournalFrame({ children, character = "leafland", nav, toolbar }:
   </div>;
 }
 const order = (a: Entry,b: Entry) => compareSessions(sessionOf(b),sessionOf(a)) || a.title.localeCompare(b.title) || a.id.localeCompare(b.id);
+const guideOrder = (a: Entry,b: Entry) => a.title.localeCompare(b.title) || a.id.localeCompare(b.id);
 const labels: Record<Kind,string> = {
   thread:"Threads", fact:"Observations", creature:"Creatures", person:"People", place:"Places",
   handout:"Handouts", faction:"Factions", map:"Maps", marker:"Map notes", memory:"Memories", chapter:"Chapters", session:"Sessions",
@@ -46,6 +49,49 @@ function Row({ entry, go, compact = false }: { entry: Entry; go: Props["go"]; co
 }
 function Rows({ entries, go, compact = false }: { entries: Entry[]; go: Props["go"]; compact?: boolean }) {
   return <div className="rows">{entries.length ? entries.map(e=><Row key={e.id} entry={e} go={go} compact={compact}/>) : <p className="empty">Nothing recorded yet.</p>}</div>;
+}
+function GuideCard({ entry, go, source = false }: { entry: Entry; go: Props["go"]; source?: boolean }) {
+  const label = source ? sourceLabel(entry) : "";
+  return <NavLink to={entryPath(entry)} go={go} id={"row-"+entry.id} className={guideStyles.card}>
+    {label && label !== entry.title && <small>{label}</small>}
+    <strong>{entry.title}</strong>
+    {entry.body && <span>{guideThread(entry)==="lead" ? entry.body : snippet(entry.body)}</span>}
+  </NavLink>;
+}
+function GuideCards({ entries, go, source = false }: { entries: Entry[]; go: Props["go"]; source?: boolean }) {
+  return <div className={guideStyles.cards}>{entries.map(entry=><GuideCard key={entry.id} entry={entry} go={go} source={source}/>)}</div>;
+}
+function GuideHome({ feed, go, recap }: { feed: Feed; go: Props["go"]; recap?: Entry }) {
+  const leads = feed.entries.filter(e=>guideThread(e)==="lead").sort(guideOrder);
+  const investigations = feed.entries.filter(e=>guideThread(e)==="investigation").sort(guideOrder);
+  const history = feed.entries.filter(e=>hasMarker(e,"Personal history") && !guideThread(e)).sort(order);
+  const memories = history.length ? history : feed.entries.filter(e=>e.kind==="memory" && !guideThread(e)).sort(order);
+  return <>
+    <div className={guideStyles.guideHero}><HeroArt character={feed.character}/></div>
+    {!!leads.length && <section className={guideStyles.guideSection}><h2>Available leads</h2>
+      <GuideCards entries={leads.slice(0,3)} go={go}/>
+      {leads.length>3 && <NavLink to="/threads" go={go} className={guideStyles.compactLink}>All leads in Threads</NavLink>}
+    </section>}
+    {!!investigations.length && <section className={guideStyles.guideSection}><h2>Investigations</h2>
+      <GuideCards entries={investigations} go={go}/>
+    </section>}
+    {!!memories.length && <section className={guideStyles.guideSection}><h2>Personal history</h2>
+      <GuideCards entries={memories.slice(0,3)} go={go} source/>
+    </section>}
+    {recap && <section className={guideStyles.guideSection}><h2>Latest recap</h2>
+      <NavLink to={entryPath(recap)} go={go} className={guideStyles.compactLink}>{recap.title}</NavLink>
+    </section>}
+  </>;
+}
+function GuideIndex({ entries, go }: { entries: Entry[]; go: Props["go"] }) {
+  const leads = entries.filter(e=>guideThread(e)==="lead").sort(guideOrder);
+  const investigations = entries.filter(e=>guideThread(e)==="investigation").sort(guideOrder);
+  const archive = entries.filter(e=>e.kind==="thread" && !guideThread(e)).sort(order);
+  return <>
+    {leads.length>0 && <section className={guideStyles.guideSection}><h2>Available leads</h2><GuideCards entries={leads} go={go}/></section>}
+    {investigations.length>0 && <section className={guideStyles.guideSection}><h2>Investigations</h2><GuideCards entries={investigations} go={go}/></section>}
+    {archive.length>0 && <details className={guideStyles.archive}><summary>Thread archive</summary><Rows entries={archive} go={go}/></details>}
+  </>;
 }
 function Tabs({ path, go }: Pick<Props,"path"|"go">) {
   const active = path.startsWith("/threads") ? "/threads" : path.startsWith("/entry/") || path === "/search" ? "" : path;
@@ -81,6 +127,9 @@ function Detail({ entry, feed, go, onShare, readOnly, previewCharacter, position
   const [busy, setBusy] = useState(false);
   const children = feed.entries.filter(e=>e.parentId===entry.id).sort((a,b)=>compareSessions(sessionOf(a),sessionOf(b))||a.title.localeCompare(b.title));
   const links = [...new Set([...entry.links, ...(entry.parentId ? [entry.parentId] : [])])].flatMap(id=>feed.entries.filter(e=>e.id===id));
+  const curated = !!guideThread(entry);
+  const connections = curated ? guideConnections(entry,feed.entries) : [];
+  const groups = ["Evidence","Personal history","Session sources","Available leads","Investigations","Other threads","Related entries"];
   const session = sessionOf(entry);
   const sessionNumber = session ? formatSession({...session,title:null}) : "";
   const sessionLabel = formatSession(session);
@@ -94,6 +143,14 @@ function Detail({ entry, feed, go, onShare, readOnly, previewCharacter, position
     try { await onShare(e); setConfirm(null); setError(""); } catch (err) { setError(err instanceof Error ? err.message : "Unable to share."); }
     finally { setBusy(false); }
   }
+  function shareControl(e: Entry) {
+    return !readOnly && e.canShare && onShare && (confirm===e.id ? <div className={guideStyles.shareArea}>
+      <div className="confirm-share"><p>Share this fact with the party?</p><blockquote>{e.body || e.title}</blockquote>
+        <button disabled={busy} onClick={()=>share(e)}>Confirm share</button> <button onClick={()=>setConfirm(null)}>Cancel</button>
+      </div>
+    </div> : <button className="text-button" onClick={()=>setConfirm(e.id)}>Share with party</button>);
+  }
+  const aliases = displayAliases(entry);
   return <article className="detail">
     <h1>{entry.title}</h1>
     {entry.hasFile && entry.assetAlt ? <MediaViewer key={entry.id}
@@ -105,14 +162,20 @@ function Detail({ entry, feed, go, onShare, readOnly, previewCharacter, position
       entry.kind !== "chapter" && <div className="detail-art"><Vignette kind={entry.kind} title={entry.title}/></div>}
     {showLabel && <p className="session-label">{label}</p>}
     {entry.body && (entry.kind==="chapter" ? <ChapterReader key={entry.id} id={entry.id} body={entry.body} positions={positions}/> : <p className="detail-body">{entry.body}</p>)}
-    {!!entry.aliases.length && <p className="aliases">Also known as {entry.aliases.join(", ")}</p>}
-    {children.some(e=>e.kind!=="marker") && <section><h2>{entry.kind==="thread" ? "Your observations" : "Notes"}</h2>
+    {!!aliases.length && <p className="aliases">Also known as {aliases.join(", ")}</p>}
+    {curated && groups.map(group=>{
+      const items = connections.filter(e=>e.kind!=="marker" && guideGroup(e)===group).sort(order);
+      return items.length>0 && <section key={group} className={guideStyles.guideSection}><h2>{group}</h2>
+        <div className={guideStyles.linkList}>{items.map(e=><div key={e.id}>
+          <GuideCard entry={e} go={go} source/>
+          {e.parentId===entry.id && shareControl(e)}
+        </div>)}</div>
+      </section>;
+    })}
+    {!curated && children.some(e=>e.kind!=="marker") && <section><h2>{entry.kind==="thread" ? "Your observations" : "Notes"}</h2>
       {children.filter(e=>e.kind!=="marker").map(e=><div className="observation" key={e.id}>
         {e.session && <small>{formatSession(sessionOf(e))}</small>}<p>{e.body || e.title}</p>
-        {!readOnly && e.canShare && onShare && (confirm===e.id ? <div className="confirm-share">
-          <p>Share this fact with the party?</p><blockquote>{e.body || e.title}</blockquote>
-          <button disabled={busy} onClick={()=>share(e)}>Confirm share</button> <button onClick={()=>setConfirm(null)}>Cancel</button>
-        </div> : <button className="text-button" onClick={()=>setConfirm(e.id)}>Share with party</button>)}
+        {shareControl(e)}
       </div>)}
       {error && <p role="alert">{error}</p>}
     </section>}
@@ -122,7 +185,8 @@ function Detail({ entry, feed, go, onShare, readOnly, previewCharacter, position
       </div> : <button className="text-button" onClick={()=>setConfirm(entry.id)}>Share with party</button>}
       {error && <p role="alert">{error}</p>}
     </section>}
-    {!!links.length && <section><h2>Related entries</h2><Rows entries={links} go={go} compact/></section>}
+    {curated && error && <p role="alert">{error}</p>}
+    {!curated && !!links.length && <section><h2>Related entries</h2><Rows entries={links} go={go} compact/></section>}
   </article>;
 }
 export function JournalScreen(props: Props) {
@@ -162,7 +226,7 @@ export function JournalScreen(props: Props) {
       const found = roots.find(e=>e.kind===kind); if(found) picks.push(found);
     }
     for (const e of roots) if(picks.length<3 && !picks.includes(e)) picks.push(e);
-    content = <><HeroArt character={feed.character}/>
+    content = feed.entries.some(e=>guideThread(e)) ? <GuideHome feed={feed} go={go} recap={session}/> : <><HeroArt character={feed.character}/>
       {(place || session) && <div className="location">
         {session && <em>{formatSession(sessionOf(session)) || session.title}</em>}
         {place && <strong>{place.title}</strong>}
@@ -170,7 +234,9 @@ export function JournalScreen(props: Props) {
       <section><h2>Recent entries</h2><Rows entries={picks} go={go} compact/></section>
     </>;
   } else if (path==="/threads") {
-    content = <><h1 className="index-title">{title}</h1><Rows entries={roots.filter(e=>e.kind==="thread")} go={go}/></>;
+    content = <><h1 className="index-title">{title}</h1>{feed.entries.some(e=>guideThread(e))
+      ? <GuideIndex entries={feed.entries} go={go}/>
+      : <Rows entries={roots.filter(e=>e.kind==="thread")} go={go}/>}</>;
   } else if (path==="/world") {
     content = <><h1>{title}</h1>{(["person","creature","place","faction","map"] as Kind[]).map(k=>{
       const entries=roots.filter(e=>e.kind===k); return entries.length>0 && <section key={k}><h2>{labels[k]}</h2><Rows entries={entries} go={go} compact/></section>;

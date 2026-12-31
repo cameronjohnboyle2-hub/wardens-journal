@@ -215,3 +215,11 @@ and confirmation invalidation. The live browser suite exercises independent
 DM and player sessions, private attachments and the import workspace at
 320, 390, 430, 768 and 1440 pixels. Download the synthetic screenshot
 artifact from the successful workflow run for visual review.
+
+## Player leads and evidence
+
+The player view uses three exact, case-sensitive aliases on already visible entries. Add **Available lead** to a short account of a concrete opportunity or **Investigation** to a continuing story. Use **Personal history** for a character's established memories or background. These aliases are visible metadata, never a permission check. Removing a label takes the entry off that shelf while preserving its content. Keep the original entry type.
+
+Use the existing Links field to connect the account to the records, relevant memories and session recaps that support it. Never put another character's private knowledge in shared text. The server filters links and targets before delivery. The interface only groups those visible records. It supplies no questions, objectives or inferred connections.
+
+Verify with tests-e2e/field-guide.spec.ts, which uses a synthetic feed. Check Home, the handout, the evidence link, the Threads archive and an absent target. Without curated entries the previous home and thread index remain available.
